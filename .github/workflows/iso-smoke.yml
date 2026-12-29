@@ -53,8 +53,9 @@ jobs:
           sock = "/tmp/argws-boot-qmp.sock"
           serial = output / "serial.log"
           # No NIC at all, and a new throwaway disk for the installer menu.
-          disk = output / "scratch.qcow2"
-          subprocess.run(["qemu-img", "create", "-f", "qcow2", str(disk), "32G"], check=True)
+          disk = root / "scratch.raw"
+          with disk.open("wb") as handle:
+              handle.truncate(32 * 1024**3)
           accel = ["-accel", "kvm", "-cpu", "host"] if os.access("/dev/kvm", os.R_OK | os.W_OK) else ["-accel", "tcg,thread=multi", "-cpu", "max"]
           args = ["qemu-system-x86_64", "-machine", "q35", *accel,
                   "-m", "4096", "-smp", "2", "-display", "none",
@@ -62,7 +63,7 @@ jobs:
                   "-qmp", "unix:" + sock + ",server=on,wait=off",
                   "-monitor", "none", "-no-reboot", "-boot", "order=d,strict=on",
                   "-cdrom", str(iso),
-                  "-nic", "none", "-drive", "file=" + str(disk) + ",if=virtio,format=qcow2"]
+                  "-nic", "none", "-drive", "file=" + str(disk) + ",if=virtio,format=raw"]
           if firmware == "uefi":
               import shutil
               code = pathlib.Path("/usr/share/OVMF/OVMF_CODE_4M.fd")
@@ -117,6 +118,7 @@ jobs:
                       qmp("send-key", {"keys": [{"type": "qcode", "data": key}], "hold-time": 80})
                       time.sleep(0.12)
                   qmp("send-key", {"keys": [{"type": "qcode", "data": "ret"}], "hold-time": 80})
+              observations = 0
               while time.monotonic() < deadline:
                   if process.poll() is not None:
                       raise RuntimeError("QEMU exited before authentication")
@@ -128,6 +130,9 @@ jobs:
                   except subprocess.TimeoutExpired:
                       ocr = ""
                   low = ocr.lower()
+                  observations += 1
+                  if observations % 10 == 0:
+                      print("Screen:", ocr[-500:].strip(), flush=True)
                   (output / "screen.txt").write_text(ocr, encoding="utf-8")
                   if not menu_seen and "argws" in low and ("boot multi" in low or "boot options" in low):
                       menu_seen = True
@@ -146,7 +151,7 @@ jobs:
                       type_keys(user)
                       time.sleep(2)
                       continue
-                  if login_seen and not entered and "password" in low:
+                  if login_seen and not entered and re.search(r"password\s*:", low):
                       type_keys("argws")
                       entered = True
                       time.sleep(3)
