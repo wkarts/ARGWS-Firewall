@@ -51,7 +51,9 @@ mount_cd9660 -o ro,nosuid,noexec "/dev/$MD_IN" "$SRC"
 [ -f "$SRC/boot/cdboot" ] && [ -f "$SRC/boot/loader.efi" ] && [ -f "$SRC/etc/installed_filesystem.mtree" ] || { echo "Estrutura de DVD não reconhecida" >&2; exit 1; }
 LABEL=$(awk '$1 ~ /^\/dev\/iso9660\// && $2 == "/" {sub(/^\/dev\/iso9660\//,"",$1);print $1}' "$SRC/etc/fstab")
 [ "$LABEL" = OPNSENSE_INSTALL ] || { echo "Rótulo de boot inesperado: $LABEL" >&2; exit 1; }
-tar -C "$SRC" --acls --fflags --xattrs -cpf - . | tar -C "$STAGE" --acls --fflags --xattrs -xpf -
+# RR_MOVED is an ISO9660 relocation implementation detail, not a filesystem payload.
+# The Rock Ridge logical paths already resolve to those relocated directories.
+tar -C "$SRC" --exclude './.rr_moved' --exclude './RR_MOVED' --acls --fflags --xattrs -cpf - . | tar -C "$STAGE" --acls --fflags --xattrs -xpf -
 # Unmount the original before modifying any paths. Retain the authenticated file for provenance.
 umount "$SRC"
 mdconfig -d -u "${MD_IN#md}"
@@ -96,7 +98,7 @@ mkdir -p "$WORK/efi/efi/boot"
 cp "$STAGE/boot/loader.efi" "$WORK/efi/efi/boot/bootx64.efi"
 makefs -t msdos -o fat_type=12 -o sectors_per_cluster=1 -o volume_label=EFISYS -s 2048k "$WORK/efiboot.img" "$WORK/efi"
 makefs -t cd9660 -o "bootimage=i386;$STAGE/boot/cdboot" -o no-emul-boot \
-    -o "bootimage=i386;$WORK/efiboot.img" -o "label=$LABEL" -o rockridge \
+    -o "bootimage=i386;$WORK/efiboot.img" -o no-emul-boot -o platformid=efi -o "label=$LABEL" -o rockridge \
     "$WORK/candidate.iso" "$STAGE"
 # Remount actual output; verify every altered file and critical boot files before handing it out.
 MD_OUT=$(mdconfig -a -t vnode -f "$WORK/candidate.iso" -o readonly)
