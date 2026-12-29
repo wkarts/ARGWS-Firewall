@@ -6,7 +6,10 @@ set -o pipefail
 [ "$(uname -r | cut -d- -f1)" = 15.1 ] || { echo "FreeBSD 15.1 requerido" >&2; exit 1; }
 [ "$(id -u)" = 0 ] && [ "${ARGWS_CONFIRM_ISOLATED:-}" = YES ] || { echo "Execute somente em VM descartável, com root e confirmação explícita" >&2; exit 1; }
 PROJECT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
-PYTHON=$(command -v python3)
+# FreeBSD python313 installs python3.13, not necessarily the python3 metaport link.
+PYTHON=$(command -v python3 || command -v python3.13 || true)
+[ -n "$PYTHON" ] || { echo "Python 3 não localizado; instale python313 ou python3" >&2; exit 127; }
+echo "Python: $PYTHON"
 OUTPUT=$(realpath "${1:?Diretório de saída existente requerido}")
 [ -d "$OUTPUT" ] || exit 1
 [ "$OUTPUT" != / ] || exit 1
