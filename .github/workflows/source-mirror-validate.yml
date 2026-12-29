@@ -1,0 +1,20 @@
+name: ARGWS Source Mirror - validar Windows
+on:
+  pull_request:
+    paths:
+      - 'scripts/source-mirror/**'
+      - '.github/workflows/source-mirror-validate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mock-windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Validar PowerShell 5.1 sem acesso a repositorios
+        shell: powershell
+        run: ./scripts/source-mirror/tests/test-mirror.ps1
