@@ -39,13 +39,14 @@ jobs:
       - name: Instalar ferramentas somente no runner descartável
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf tesseract-ocr
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf tesseract-ocr python3-pil
       - name: Inicializar o DVD em máquina virtual sem rede externa
         run: |
           set -euo pipefail
           mkdir -p evidence
           python3 - <<'PY'
           import json, os, pathlib, re, socket, subprocess, time
+          from PIL import Image, ImageOps
           root = pathlib.Path.cwd()
           iso = next((root / "candidate").glob("*candidate.iso"))
           output = root / "evidence"
@@ -118,19 +119,32 @@ jobs:
                       qmp("send-key", {"keys": [{"type": "qcode", "data": key}], "hold-time": 80})
                       time.sleep(0.12)
                   qmp("send-key", {"keys": [{"type": "qcode", "data": "ret"}], "hold-time": 80})
+              def read_screen():
+                  screen = output / "screen.ppm"
+                  if firmware == "uefi":
+                      # UEFI console glyphs are small: scale and invert before OCR.
+                      img = ImageOps.invert(Image.open(screen).convert("L"))
+                      img.resize((img.width * 2, img.height * 2), Image.Resampling.NEAREST).save(output / "ocr.png")
+                      screen = output / "ocr.png"
+                  try:
+                      return subprocess.run(["tesseract", str(screen), "stdout", "--psm", "6"],
+                                            text=True, capture_output=True, timeout=15,
+                                            env={**os.environ, "OMP_THREAD_LIMIT": "1"}).stdout
+                  except subprocess.TimeoutExpired:
+                      return ""
               observations = 0
               while time.monotonic() < deadline:
                   if process.poll() is not None:
                       raise RuntimeError("QEMU exited before authentication")
                   qmp("screendump", {"filename": str(output / "screen.ppm")})
-                  try:
-                      ocr = subprocess.run(["tesseract", str(output / "screen.ppm"), "stdout", "--psm", "6"],
-                                           text=True, capture_output=True, timeout=15,
-                                           env={**os.environ, "OMP_THREAD_LIMIT": "1"}).stdout
-                  except subprocess.TimeoutExpired:
-                      ocr = ""
+                  ocr = read_screen()
                   low = ocr.lower()
                   observations += 1
+                  if not menu_seen and observations <= 35:
+                      # Preserve short-lived screens without relying solely on OCR.
+                      frames = output / "startup-frames"
+                      frames.mkdir(exist_ok=True)
+                      Image.open(output / "screen.ppm").save(frames / f"{observations:03d}.png")
                   if observations % 10 == 0:
                       print("Screen:", ocr[-500:].strip(), flush=True)
                   (output / "screen.txt").write_text(ocr, encoding="utf-8")
@@ -140,10 +154,12 @@ jobs:
                       (output / "boot-menu.txt").write_text(ocr)
                       print("PASS: menu do boot ARGWS capturado", flush=True)
                   if not login_seen and login.search(ocr):
-                      if "argws" not in low or "opnsense.internal" in low or "welcome! opnsense" in low:
-                          raise RuntimeError("Login Live sem identidade ARGWS")
-                      if "live mode" not in low and "welcome" not in low:
-                          raise RuntimeError("Mensagem Live não capturada")
+                      if "opnsense.internal" in low or "welcome! opnsense" in low:
+                          raise RuntimeError("Login Live exibe identidade antiga")
+                      if "argws firewall" not in low or "live mode" not in low:
+                          # Wait for a stable frame rather than treating an OCR miss as a boot failure.
+                          time.sleep(2)
+                          continue
                       login_seen = True
                       copyfile(output / "screen.ppm", output / "live-login.ppm")
                       (output / "live-login.txt").write_text(ocr)
@@ -161,7 +177,7 @@ jobs:
                   if entered and user == "root" and ("enter an option" in low or ("shell" in low and "logout" in low)):
                       authenticated = True
                   if entered and user == "installer":
-                      if "keymap" in low and not default_keymap_selected:
+                      if ("keymap" in low or "key map" in low) and not default_keymap_selected:
                           qmp("send-key", {"keys": [{"type": "qcode", "data": "ret"}], "hold-time": 100})
                           default_keymap_selected = True
                           time.sleep(3)

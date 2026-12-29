@@ -18,6 +18,7 @@ class TestBrandMedia(unittest.TestCase):
             brand.CORE: json.dumps({'product_name':'OPNsense','product_id':'opnsense','product_nickname':'The Road Ahead','product_version':'26.7'}, indent=2),
             brand.LIVE: '<?php $namex = product::getInstance()->name();\n',
             brand.MOTD: 'Hello, this is OPNsense 26.7\n',
+            brand.SYSTEM_INC: '<?php\n' + brand.FIRMWARE_LOG_OLD + '\n',
             brand.DEFAULT_CONFIG: XML, 'conf/config.xml': XML,
             'etc/fstab': '/dev/iso9660/OPNSENSE_INSTALL / cd9660 ro 0 0\n',
             f'{brand.INSTALLER}/opnsense': '#!/bin/sh\nbsddialog --backtitle "OPNsense Installer"\nbsdinstall opnsense-ufs\n',
@@ -37,6 +38,7 @@ class TestBrandMedia(unittest.TestCase):
             self.assertIn('<OPNsense><Firewall/></OPNsense>',xml)
         self.assertEqual(json.loads((self.root/brand.CORE).read_text())['product_id'],'opnsense')
         self.assertIn('bsdinstall opnsense-ufs',(self.root/brand.INSTALLER/'opnsense').read_text())
+        self.assertIn(brand.FIRMWARE_LOG_NEW, (self.root/brand.SYSTEM_INC).read_text())
         self.assertIn('kernel="kernel"',(self.root/brand.LOADER).read_text())
     def test_refuse_existing_credentials_and_no_writes(self):
         p=self.root/brand.DEFAULT_CONFIG

@@ -77,6 +77,7 @@ chmod 0600 "$WORK/factory.hash"
 "$PYTHON" "$PROJECT/iso/brand_media.py" apply "$STAGE" --hash-file "$WORK/factory.hash" > "$WORK/brand-stage.json"
 LABEL=ARGWS_INSTALL
 chroot "$STAGE" /usr/local/bin/php -l /usr/local/etc/rc.subr.d/livemode
+chroot "$STAGE" /usr/local/bin/php -l /usr/local/etc/inc/system.inc
 for script in "$STAGE"/usr/libexec/bsdinstall/opnsense*; do
     [ -f "$script" ] && /bin/sh -n "$script"
 done

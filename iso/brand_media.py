@@ -19,6 +19,9 @@ GRAPHICS = 'boot/lua/gfx-argws.lua'
 CORE = 'usr/local/opnsense/version/core'
 MOTD = 'usr/local/opnsense/service/templates/OPNsense/Auth/motd'
 LIVE = 'usr/local/etc/rc.subr.d/livemode'
+SYSTEM_INC = 'usr/local/etc/inc/system.inc'
+FIRMWARE_LOG_OLD = r"service_log(' ' . preg_replace('/\..*?$/', '', $basename));"
+FIRMWARE_LOG_NEW = r"$repository_label = preg_replace('/\..*?$/', '', $basename);" + "\n        service_log(' ' . (strcasecmp($repository_label, 'OPNsense') === 0 ? 'ARGWS Firewall (base repository)' : $repository_label));"
 INSTALLER = 'usr/libexec/bsdinstall'
 OLD_HASH = '$2y$10$YRVoF4SgskIsrXOvOQjGieB9XqHPRra9R7d80B3BZdbY/j21TwBfS'
 BCRYPT = re.compile(r'\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}')
@@ -106,9 +109,9 @@ def brand_loader(text):
     text = one(text, 'loader_logo="hourglass"', 'loader_logo="argws"', 'loader logo')
     text = one(text, 'loader_menu_title=""', 'loader_menu_title="ARGWS Firewall"', 'loader menu title')
     if re.search(r'^autoboot_delay=', text, re.M):
-        text = re.sub(r'^autoboot_delay=.*$', 'autoboot_delay="8"', text, flags=re.M)
+        text = re.sub(r'^autoboot_delay=.*$', 'autoboot_delay="15"', text, flags=re.M)
     else:
-        text += '\nautoboot_delay="8"\n'
+        text += '\nautoboot_delay="15"\n'
     return text.replace(OLD_LABEL, LABEL)
 
 
@@ -153,6 +156,7 @@ def apply(root, password_hash):
     # unambiguous even if the upstream version descriptor changes.
     live = read(root, LIVE)
     changes[LIVE] = one(live, '$namex = product::getInstance()->name();', '$namex = "ARGWS Firewall";', 'live greeting')
+    changes[SYSTEM_INC] = one(read(root, SYSTEM_INC), FIRMWARE_LOG_OLD, FIRMWARE_LOG_NEW, 'firmware repository display label')
     motd = read(root, MOTD)
     if 'Hello, this is OPNsense' not in motd:
         fail('Unexpected MOTD template')
@@ -182,7 +186,7 @@ def apply(root, password_hash):
 
 
 def verify(root, password_hash=None):
-    expected = {LOADER, LOADER_CHUNK, GRAPHICS, CORE, LIVE, MOTD, 'etc/fstab'}
+    expected = {LOADER, LOADER_CHUNK, GRAPHICS, CORE, LIVE, MOTD, SYSTEM_INC, 'etc/fstab'}
     for path in (LOADER, LOADER_CHUNK):
         text = read(root, path)
         for setting in ('loader_brand="argws"', 'loader_logo="argws"', 'loader_menu_title="ARGWS Firewall"'):
@@ -196,6 +200,8 @@ def verify(root, password_hash=None):
         fail('Product metadata differs')
     if '$namex = "ARGWS Firewall";' not in read(root, LIVE) or read(root, MOTD) != MOTD_TEXT:
         fail('Incorrect greeting')
+    if FIRMWARE_LOG_NEW not in read(root, SYSTEM_INC):
+        fail('Firmware repository display label differs')
     fstab = read(root, 'etc/fstab')
     if '/dev/iso9660/' + LABEL not in fstab or OLD_LABEL in fstab:
         fail('DVD volume and fstab mismatch')
