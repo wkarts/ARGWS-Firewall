@@ -64,7 +64,7 @@ if ($Mode -eq 'Fork' -and $Private) { throw 'Fork de repositorio publico permane
 if ($Mode -eq 'Fork' -and $Resume) { throw 'Resume destina-se ao modo Independent.' }
 
 # Slurp receives pages from GitHub; this retrieves only metadata, never source files.
-$pages = (Invoke-Gh -Arguments @('api','--paginate','--slurp',"orgs/$SourceOrg/repos?type=public&per_page=100")) | ConvertFrom-Json
+$pages = (Invoke-Gh -Arguments @('api','--method','GET','--paginate','--slurp',"orgs/$SourceOrg/repos",'-f','type=public','-F','per_page=100')) | ConvertFrom-Json
 $catalog = @()
 foreach ($page in @($pages)) {
     foreach ($item in @($page)) {
@@ -302,7 +302,9 @@ jobs:
     $matrixJson = ConvertTo-Json -InputObject $matrix -Depth 4 -Compress
     # Give GitHub time to index the new workflow, then dispatch an exact plan.
     Start-Sleep -Seconds 5
-    $null = Invoke-Gh -Arguments @('workflow','run','mirror.yml','--repo',$orchestratorFull,'--ref',$controller.default_branch,'-f',"plan=$matrixJson")
+    $dispatch = @{ plan = $matrixJson } | ConvertTo-Json -Compress
+    $dispatch | & gh workflow run mirror.yml --repo $orchestratorFull --ref $controller.default_branch --json
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao disparar a importacao; verifique Actions no orquestrador.' }
     foreach ($entry in $pending) { $entry.status = 'workflow-dispatched'; $entry.detail = "https://github.com/$orchestratorFull/actions" }
     Save-Report -Entries $plan
     Write-Host "Imports disparados: https://github.com/$orchestratorFull/actions"
