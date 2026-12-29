@@ -1,45 +1,75 @@
-# ARGWS-Firewall
+# ARGWS Firewall Professional
 
-Repositorio criado online e pre-configurado para:
+Distribuição de desenvolvimento com identidade ARGWS, baseada na edição Community do OPNsense.
+O projeto oferece dois artefatos independentes: Transformer para instalações existentes e ISO
+remasterizada a partir de mídia oficial. A base aberta, licenças e avisos legais são preservados.
 
-- Codigo-fonte
-- Releases GitHub
-- Docker Images
-- GitHub Packages / GHCR
+## Estado atual
 
-## Visibilidade configurada
+**0.3.0-dev — laboratório, NÃO utilizar em produção.** Perfis fixados em **26.7 (ISO oficial)**
+e **26.7.11 (sistema atualizado)**. 21 arquivos por perfil. A ISO 26.7 é uma mídia de instalação
+de lançamento, não a atualização de segurança 26.7.11. Após instalar, atualizar pelo canal
+oficial autenticado em laboratório e aplicar o perfil correspondente; nunca misturar versões.
 
-Repository: private
+| Produto | Ação |
+| --- | --- |
+| ARGWS Firewall Transformer | GitHub Actions → ARGWS Firewall - validar → Artifacts |
+| ARGWS Firewall Professional ISO | GitHub Actions → ARGWS Firewall Professional - ISO candidata → Artifacts |
 
-## Imagem Docker GHCR
+A ISO é criada exclusivamente em uma VM **FreeBSD 15.1 amd64 descartável** dentro do GitHub Actions.
+Não compila kernel/ports, não exige Windows, runner permanente, servidor pessoal ou token.
+O processo baixa a ISO original, valida SHA-256 e assinatura com chave publicada no anúncio oficial,
+aplica o Transformer à raiz do DVD, preserva o catálogo BIOS/UEFI, refaz o mtree e valida a imagem
+resultante. O workflow não publica release estável automaticamente.
 
-ghcr.io/wkarts/ARGWS-Firewall:latest
+## Identidade e privacidade
 
-## Pull da imagem
+Marca ARGWS com símbolo, versões claro/escuro, paleta azul, logotipos, favicons, títulos, console
+e portal cativo padrão. [Prévia visual](branding/preview.html). Rotina de upload de crash report
+removida no código auditado; diagnósticos permanecem locais. Detecção/purga interativa do ET Pro
+Telemetry e verificação de resíduos e extensões conhecidas com potencial de exportação.
+O Transformer não utiliza rede. Não alteramos PF, NAT, VPN, PPPoE, VLAN, autenticação, topologia,
+credenciais, atualizações assinadas ou logs locais. A auditoria estática não certifica ausência
+de toda telemetria; plugins, bootloader, instalador e tráfego real exigem homologação.
 
-Se o package estiver publico:
+## Instalação do Transformer em laboratório
 
-docker pull ghcr.io/wkarts/ARGWS-Firewall:latest
+Extraia o artefato no appliance e faça snapshot, backup e teste com console disponível.
+A versão do pacote core é detectada no sistema real; perfis incompatíveis são recusados.
 
-Se o package estiver privado:
+```sh
+python3 transformer.py discover
+python3 transformer.py audit
+# Somente se ET Pro estiver instalado e as regras dependentes tiverem sido substituídas:
+python3 transformer.py --confirm purge-etpro
+python3 transformer.py --confirm apply
+python3 transformer.py verify
+# Reversão de arquivos usando identificador da transação:
+python3 transformer.py --confirm rollback IDENTIFICADOR
+```
 
-echo SEU_TOKEN_GITHUB | docker login ghcr.io -u SEU_USUARIO --password-stdin
-docker pull ghcr.io/wkarts/ARGWS-Firewall:latest
+Para a versão 26.7 ou 26.7.11, a flag `--profile` seleciona explicitamente o perfil em
+fixtures/staging. Em appliance real, sempre confira o pacote e hashes. Rollback pode reintroduzir
+o uploader original e não restaura pacotes excluídos; snapshot é rollback integral. Não desabilite
+verificação de assinatura ou atualizações. Veja [auditoria](docs/AUDITORIA.md).
 
-## Observacoes
+## Execução no GitHub
 
-- Releases seguem a visibilidade do repositorio.
-- O package Docker/GHCR so existe depois da primeira publicacao da imagem.
-- A imagem e vinculada ao repositorio usando o label OCI:
+Em Actions, selecione **ARGWS Firewall Professional - ISO candidata**, escolha a branch revisada
+e execute Run workflow. PRs internas que alterem arquivos relevantes também iniciam a validação.
+O workflow **ARGWS Firewall - validar** roda os testes e empacota o Transformer. Os artefatos
+ficam por 14 dias; não são releases assinadas. Veja [remasterização e critérios de aceite](iso/README.md).
+Não depende de runner Forgejo nem altera outros repositórios.
 
-org.opencontainers.image.source=https://github.com/wkarts/ARGWS-Firewall
+## Professional
 
-Apos a primeira publicacao, valide em:
+A intenção é uma edição única, sem bloqueio artificial dos módulos próprios ou abertos.
+Recursos nativos Community permanecem intactos. [Matriz de recursos e pendências](docs/PROFESSIONAL.md).
+Não inclui, desbloqueia ou simula componentes licenciados de terceiros. Gerenciamento central,
+WAF integrado, monitoramento e ARGWS Licencys ainda não estão implementados; não fazemos alegações
+de equivalência com a edição Business. A integração Licencys depende do contrato real.
 
-GitHub -> Profile/Organization -> Packages -> Package settings
+## Licenças
 
-Confira:
-
-Repository conectado
-Manage Actions access / Inherit access from source repository
-Visibility: Public ou Private
+Veja [licença upstream](docs/OPNsense-LICENSE.txt). A licença de cada componente distribuído
+permanece aplicável. Não há afiliação com o projeto de origem.

@@ -1,0 +1,32 @@
+name: ARGWS Firewall - validar
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Testes e sintaxe
+        run: |
+          python3 -m unittest discover -s tests -v
+          python3 -m compileall -q transformer.py iso tests
+          bash -n iso/remaster.sh
+          sh -n iso/build.sh
+          sh -n iso/stage.sh
+          openssl pkey -pubin -in iso/trust/opnsense-26.7.pub -noout
+      - name: Empacotar Transformer
+        run: python3 scripts/package_transformer.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ARGWS-Firewall-Transformer-0.3.0-dev
+          path: dist/ARGWS-Firewall-Transformer-*
+          if-no-files-found: error
+          retention-days: 14

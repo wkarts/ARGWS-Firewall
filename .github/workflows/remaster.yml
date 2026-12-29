@@ -1,0 +1,60 @@
+name: ARGWS Firewall Professional - ISO candidata
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/remaster.yml'
+      - 'iso/**'
+      - 'payload/**'
+      - 'transformer.py'
+      - 'tests/**'
+permissions:
+  contents: read
+concurrency:
+  group: argws-remaster-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  remaster:
+    # Run only internal PRs or an explicit dispatch, never a fork's untrusted code.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Validar perfis
+        run: python3 -m unittest discover -s tests -v
+      - name: Iniciar FreeBSD 15.1 descartável
+        uses: cross-platform-actions/action@db61eca8a6cb4d8310b1822dc596b86eac820d4e # v1.9.0
+        with:
+          operating_system: freebsd
+          version: '15.1'
+          architecture: x86-64
+          memory: 4G
+          cpu_count: 2
+      - name: Remasterizar DVD original
+        shell: cpa.sh {0}
+        run: |
+          set -eu
+          sudo pkg install -y python313
+          mkdir -p dist
+          sudo env ARGWS_CONFIRM_ISOLATED=YES /bin/sh iso/remaster.sh "$(pwd)/dist"
+          sudo chown -R "$(id -u):$(id -g)" dist
+      - name: Verificar catálogo de boot e integridade no runner
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y xorriso
+          cd dist
+          sha256sum -c *candidate.iso.sha256
+          xorriso -indev *candidate.iso -report_el_torito plain 2>&1 | tee iso-boot-catalog.txt
+          python3 ../iso/check_boot_catalog.py iso-boot-catalog.txt
+      - name: Disponibilizar ISO candidata (não é release estável)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ARGWS-Firewall-Professional-26.7-candidate
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
