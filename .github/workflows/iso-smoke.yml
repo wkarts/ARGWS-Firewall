@@ -1,0 +1,142 @@
+name: ARGWS Firewall - teste de inicialização isolado
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: ID da execução do remaster que contém a ISO candidata
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - '.github/workflows/iso-smoke.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  boot:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [bios, uefi]
+    env:
+      SOURCE_RUN: ${{ inputs.source_run || '52498796299' }}
+      FIRMWARE: ${{ matrix.firmware }}
+    steps:
+      - name: Obter exatamente a ISO candidata publicada
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          gh run download "$SOURCE_RUN" -R "$GITHUB_REPOSITORY" -n ARGWS-Firewall-Professional-26.7-candidate -D candidate
+          cd candidate
+          sha256sum -c *candidate.iso.sha256
+          test "$(find . -maxdepth 1 -name '*candidate.iso' | wc -l)" -eq 1
+      - name: Instalar ferramentas somente no runner descartável
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf tesseract-ocr
+      - name: Inicializar o DVD em máquina virtual sem rede externa
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          python3 - <<'PY'
+          import json, os, pathlib, re, socket, subprocess, time
+          root = pathlib.Path.cwd()
+          iso = next((root / "candidate").glob("*candidate.iso"))
+          output = root / "evidence"
+          firmware = os.environ["FIRMWARE"]
+          sock = "/tmp/argws-boot-qmp.sock"
+          serial = output / "serial.log"
+          # The two virtual NICs attach to distinct in-process hubs, with no
+          # TAP, bridge, user-mode NAT, physical interface or external endpoint.
+          # An address server in the live guest cannot reach any other device.
+          accel = ["-accel", "kvm", "-cpu", "host"] if os.access("/dev/kvm", os.R_OK | os.W_OK) else ["-accel", "tcg,thread=multi", "-cpu", "max"]
+          args = ["qemu-system-x86_64", "-machine", "q35", *accel,
+                  "-m", "4096", "-smp", "2", "-display", "none",
+                  "-vga", "std", "-serial", "file:" + str(serial),
+                  "-qmp", "unix:" + sock + ",server=on,wait=off",
+                  "-monitor", "none", "-no-reboot", "-boot", "order=d,strict=on",
+                  "-cdrom", str(iso),
+                  "-netdev", "hubport,id=wan,hubid=10", "-device", "virtio-net-pci,netdev=wan",
+                  "-netdev", "hubport,id=lan,hubid=20", "-device", "virtio-net-pci,netdev=lan"]
+          if firmware == "uefi":
+              import shutil
+              code = pathlib.Path("/usr/share/OVMF/OVMF_CODE_4M.fd")
+              vars_template = pathlib.Path("/usr/share/OVMF/OVMF_VARS_4M.fd")
+              vars_file = output / "uefi-vars.fd"
+              shutil.copyfile(vars_template, vars_file)
+              args += ["-drive", "if=pflash,format=raw,readonly=on,file=" + str(code),
+                       "-drive", "if=pflash,format=raw,file=" + str(vars_file)]
+          print("Firmware:", firmware, "Acceleration:", accel, flush=True)
+          print("SOURCE_RUN:", os.environ["SOURCE_RUN"], flush=True)
+          qlog = (output / "qemu.log").open("wb")
+          process = subprocess.Popen(args, stdout=qlog, stderr=qlog)
+          connection = None
+          def qmp(command, arguments=None):
+              msg = {"execute": command}
+              if arguments:
+                  msg["arguments"] = arguments
+              connection.sendall((json.dumps(msg) + "\n").encode())
+              while True:
+                  line = reader.readline()
+                  if not line:
+                      raise RuntimeError("QMP disconnected")
+                  reply = json.loads(line)
+                  if "error" in reply:
+                      raise RuntimeError(str(reply["error"]))
+                  if "return" in reply:
+                      return reply["return"]
+          try:
+              for _ in range(100):
+                  if process.poll() is not None:
+                      raise RuntimeError("QEMU exited before starting")
+                  if pathlib.Path(sock).exists():
+                      break
+                  time.sleep(0.2)
+              connection = socket.socket(socket.AF_UNIX)
+              connection.settimeout(15)
+              connection.connect(sock)
+              reader = connection.makefile("rb")
+              json.loads(reader.readline())
+              qmp("qmp_capabilities")
+              deadline = time.monotonic() + 720
+              login = re.compile(r"(?im)(?:^|\s)(?:[\w.-]+\s+)?login\s*:")
+              while time.monotonic() < deadline:
+                  if process.poll() is not None:
+                      raise RuntimeError("QEMU exited before login")
+                  qmp("screendump", {"filename": str(output / "screen.ppm")})
+                  ocr = subprocess.run(["tesseract", str(output / "screen.ppm"), "stdout", "--psm", "6"], text=True, capture_output=True, timeout=20).stdout
+                  (output / "screen.txt").write_text(ocr, encoding="utf-8")
+                  serial_text = serial.read_text(errors="replace") if serial.exists() else ""
+                  if login.search(ocr) or login.search(serial_text):
+                      print("PASS: live DVD alcançou o prompt de login.", flush=True)
+                      print(ocr, flush=True)
+                      (output / "result.txt").write_text("PASS: prompt de login alcançado\n", encoding="utf-8")
+                      break
+                  print("Aguardando login; últimas linhas:", ocr[-350:].strip(), flush=True)
+                  time.sleep(15)
+              else:
+                  raise RuntimeError("Não alcançou prompt de login no limite de 12 minutos; consulte a tela e o serial")
+          finally:
+              if connection:
+                  connection.close()
+              process.terminate()
+              try:
+                  process.wait(timeout=10)
+              except subprocess.TimeoutExpired:
+                  process.kill()
+                  process.wait()
+              qlog.close()
+          PY
+      - name: Publicar evidências de boot
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: boot-${{ matrix.firmware }}-run-${{ env.SOURCE_RUN }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
