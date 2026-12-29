@@ -11,6 +11,10 @@ on:
       source_run:
         required: true
         type: string
+      firmware:
+        required: false
+        default: both
+        type: string
 permissions:
   contents: read
   actions: read
@@ -21,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        firmware: [bios, uefi]
+        firmware: ${{ fromJSON(inputs.firmware == 'uefi' && '["uefi"]' || '["bios","uefi"]') }}
     env:
       SOURCE_RUN: ${{ inputs.source_run }}
       FIRMWARE: ${{ matrix.firmware }}
@@ -182,7 +186,13 @@ jobs:
                           default_keymap_selected = True
                           time.sleep(3)
                           continue
-                      if "argws" in low and "installer" in low and ("install (ufs" in low or "install (zfs" in low or "select task" in low or "import configuration" in low):
+                      # The exact task screen observed on UEFI contains these stable
+                      # words; OCR often misreads ZFS/UFS glyphs and parentheses.
+                      installer_title = "argws firewall installer" in low
+                      task_screen = ("choose one of the following tasks" in low
+                                     and "force reboot" in low
+                                     and ("password reset" in low or "import config" in low))
+                      if installer_title and task_screen:
                           authenticated = True
                   if authenticated:
                       if not menu_seen:
