@@ -6,7 +6,7 @@ remasterizada a partir de mídia oficial. A base aberta, licenças e avisos lega
 
 ## Estado atual
 
-**0.3.0-dev — laboratório, NÃO utilizar em produção.** Perfis fixados em **26.7 (ISO oficial)**
+**ISO 0.3.1-dev — laboratório, NÃO utilizar em produção.** Perfis fixados em **26.7 (ISO oficial)**
 e **26.7.11 (sistema atualizado)**. 21 arquivos por perfil. A ISO 26.7 é uma mídia de instalação
 de lançamento, não a atualização de segurança 26.7.11. Após instalar, atualizar pelo canal
 oficial autenticado em laboratório e aplicar o perfil correspondente; nunca misturar versões.
@@ -28,9 +28,12 @@ Marca ARGWS com símbolo, versões claro/escuro, paleta azul, logotipos, favicon
 e portal cativo padrão. [Prévia visual](branding/preview.html). Rotina de upload de crash report
 removida no código auditado; diagnósticos permanecem locais. Detecção/purga interativa do ET Pro
 Telemetry e verificação de resíduos e extensões conhecidas com potencial de exportação.
-O Transformer não utiliza rede. Não alteramos PF, NAT, VPN, PPPoE, VLAN, autenticação, topologia,
-credenciais, atualizações assinadas ou logs locais. A auditoria estática não certifica ausência
-de toda telemetria; plugins, bootloader, instalador e tráfego real exigem homologação.
+O Transformer não utiliza rede e não altera credenciais existentes. A ISO candidata 0.3.1-dev
+personaliza o bootloader, hostname de fábrica `argws.internal`, aviso Live, MOTD, títulos do
+instalador e label `ARGWS_INSTALL`. A senha de fábrica da ISO é `argws` para `root` e `installer`;
+altere-a antes de conectar a VM a qualquer rede. Não alteramos PF, NAT, VPN, PPPoE, VLAN,
+topologia, atualizações assinadas ou logs locais. A auditoria estática não certifica ausência
+de toda telemetria; plugins, instalação em disco, interface web e tráfego real exigem homologação.
 
 ## Instalação do Transformer em laboratório
 

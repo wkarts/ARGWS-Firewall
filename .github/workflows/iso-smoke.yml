@@ -6,15 +6,16 @@ on:
         description: ID da execução do remaster que contém a ISO candidata
         required: true
         type: string
-  pull_request:
-    paths:
-      - '.github/workflows/iso-smoke.yml'
+  workflow_call:
+    inputs:
+      source_run:
+        required: true
+        type: string
 permissions:
   contents: read
   actions: read
 jobs:
   boot:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -22,7 +23,7 @@ jobs:
       matrix:
         firmware: [bios, uefi]
     env:
-      SOURCE_RUN: ${{ inputs.source_run || '52498796299' }}
+      SOURCE_RUN: ${{ inputs.source_run }}
       FIRMWARE: ${{ matrix.firmware }}
     steps:
       - name: Obter exatamente a ISO candidata publicada
@@ -51,9 +52,9 @@ jobs:
           firmware = os.environ["FIRMWARE"]
           sock = "/tmp/argws-boot-qmp.sock"
           serial = output / "serial.log"
-          # The two virtual NICs attach to distinct in-process hubs, with no
-          # TAP, bridge, user-mode NAT, physical interface or external endpoint.
-          # An address server in the live guest cannot reach any other device.
+          # No NIC at all, and a new throwaway disk for the installer menu.
+          disk = output / "scratch.qcow2"
+          subprocess.run(["qemu-img", "create", "-f", "qcow2", str(disk), "32G"], check=True)
           accel = ["-accel", "kvm", "-cpu", "host"] if os.access("/dev/kvm", os.R_OK | os.W_OK) else ["-accel", "tcg,thread=multi", "-cpu", "max"]
           args = ["qemu-system-x86_64", "-machine", "q35", *accel,
                   "-m", "4096", "-smp", "2", "-display", "none",
@@ -61,8 +62,7 @@ jobs:
                   "-qmp", "unix:" + sock + ",server=on,wait=off",
                   "-monitor", "none", "-no-reboot", "-boot", "order=d,strict=on",
                   "-cdrom", str(iso),
-                  "-netdev", "hubport,id=wan,hubid=10", "-device", "virtio-net-pci,netdev=wan",
-                  "-netdev", "hubport,id=lan,hubid=20", "-device", "virtio-net-pci,netdev=lan"]
+                  "-nic", "none", "-drive", "file=" + str(disk) + ",if=virtio,format=qcow2"]
           if firmware == "uefi":
               import shutil
               code = pathlib.Path("/usr/share/OVMF/OVMF_CODE_4M.fd")
@@ -105,30 +105,76 @@ jobs:
               qmp("qmp_capabilities")
               deadline = time.monotonic() + 720
               login = re.compile(r"(?im)(?:^|\s)(?:[\w.-]+\s+)?login\s*:")
+              from shutil import copyfile
+              menu_seen = False
+              login_seen = False
+              authenticated = False
+              user = "root" if firmware == "bios" else "installer"
+              entered = False
+              default_keymap_selected = False
+              def type_keys(value):
+                  for key in value:
+                      qmp("send-key", {"keys": [{"type": "qcode", "data": key}], "hold-time": 80})
+                      time.sleep(0.12)
+                  qmp("send-key", {"keys": [{"type": "qcode", "data": "ret"}], "hold-time": 80})
               while time.monotonic() < deadline:
                   if process.poll() is not None:
-                      raise RuntimeError("QEMU exited before login")
+                      raise RuntimeError("QEMU exited before authentication")
                   qmp("screendump", {"filename": str(output / "screen.ppm")})
-                  serial_text = serial.read_text(errors="replace") if serial.exists() else ""
-                  # OCR is ancillary: a busy software-emulated guest must not
-                  # fail solely because a screen-reading subprocess times out.
                   try:
                       ocr = subprocess.run(["tesseract", str(output / "screen.ppm"), "stdout", "--psm", "6"],
-                                           text=True, capture_output=True, timeout=60,
+                                           text=True, capture_output=True, timeout=15,
                                            env={**os.environ, "OMP_THREAD_LIMIT": "1"}).stdout
                   except subprocess.TimeoutExpired:
-                      print("OCR timeout; continuing the boot observation.", flush=True)
                       ocr = ""
+                  low = ocr.lower()
                   (output / "screen.txt").write_text(ocr, encoding="utf-8")
-                  if login.search(ocr) or login.search(serial_text):
-                      print("PASS: live DVD alcançou o prompt de login.", flush=True)
+                  if not menu_seen and "argws" in low and ("boot multi" in low or "boot options" in low):
+                      menu_seen = True
+                      copyfile(output / "screen.ppm", output / "boot-menu.ppm")
+                      (output / "boot-menu.txt").write_text(ocr)
+                      print("PASS: menu do boot ARGWS capturado", flush=True)
+                  if not login_seen and login.search(ocr):
+                      if "argws" not in low or "opnsense.internal" in low or "welcome! opnsense" in low:
+                          raise RuntimeError("Login Live sem identidade ARGWS")
+                      if "live mode" not in low and "welcome" not in low:
+                          raise RuntimeError("Mensagem Live não capturada")
+                      login_seen = True
+                      copyfile(output / "screen.ppm", output / "live-login.ppm")
+                      (output / "live-login.txt").write_text(ocr)
+                      print("PASS: hostname e mensagem Live ARGWS", flush=True)
+                      type_keys(user)
+                      time.sleep(2)
+                      continue
+                  if login_seen and not entered and "password" in low:
+                      type_keys("argws")
+                      entered = True
+                      time.sleep(3)
+                      continue
+                  if entered and ("login incorrect" in low or "login failed" in low):
+                      raise RuntimeError("Senha padrão rejeitada")
+                  if entered and user == "root" and ("enter an option" in low or ("shell" in low and "logout" in low)):
+                      authenticated = True
+                  if entered and user == "installer":
+                      if "keymap" in low and not default_keymap_selected:
+                          qmp("send-key", {"keys": [{"type": "qcode", "data": "ret"}], "hold-time": 100})
+                          default_keymap_selected = True
+                          time.sleep(3)
+                          continue
+                      if "argws" in low and "installer" in low and ("install (ufs" in low or "install (zfs" in low or "select task" in low or "import configuration" in low):
+                          authenticated = True
+                  if authenticated:
+                      if not menu_seen:
+                          raise RuntimeError("Menu ARGWS não capturado; confirmar bootloader")
+                      copyfile(output / "screen.ppm", output / "authenticated.ppm")
+                      (output / "authenticated.txt").write_text(ocr)
+                      (output / "result.txt").write_text(f"PASS: boot ARGWS, login Live, autenticação {user}\n")
+                      print(f"PASS: autenticação {user} e tela ARGWS", flush=True)
                       print(ocr, flush=True)
-                      (output / "result.txt").write_text("PASS: prompt de login alcançado\n", encoding="utf-8")
                       break
-                  print("Aguardando login; últimas linhas:", ocr[-350:].strip(), flush=True)
-                  time.sleep(15)
+                  time.sleep(0.8 if not menu_seen else 2)
               else:
-                  raise RuntimeError("Não alcançou prompt de login no limite de 12 minutos; consulte a tela e o serial")
+                  raise RuntimeError("Timeout de boot/autenticação; consultar evidências")
           finally:
               if connection:
                   connection.close()
@@ -139,6 +185,7 @@ jobs:
                   process.kill()
                   process.wait()
               qlog.close()
+              disk.unlink(missing_ok=True)
           PY
       - name: Publicar evidências de boot
         if: always()

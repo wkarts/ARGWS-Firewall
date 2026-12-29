@@ -18,25 +18,34 @@ pelo workflow GitHub.
 3. Montar somente leitura via dispositivo md em FreeBSD. Copiar a raiz DVD com metadados
    Rock Ridge para staging. Recusar pacote diferente de 26.7, arquivos divergentes ou telemetria
    identificada. Aplicar perfil correspondente, auditar e testar PHP com runtime do DVD.
-4. Recriar mtree e imagem de boot EFI com ferramentas nativas, seguindo os parâmetros do
-   toolkit upstream, mantendo label interno e fstab. Não compilar kernel nem modificar o original.
+4. Aplicar o branding de DVD: loader Lua e configuração persistente, metadados de apresentação,
+   hostname inicial, senha bcrypt de fábrica, mensagem Live, MOTD e títulos do instalador.
+   Recriar mtree e imagem de boot EFI com ferramentas nativas; atualizar em conjunto o label
+   `ARGWS_INSTALL` e fstab. Não compilar kernel nem modificar o original.
 5. Montar a nova ISO somente leitura, verificar todos os 21 alvos e comparar os arquivos
    críticos de boot. Conferir catálogo El Torito BIOS/UEFI no host Linux. Gerar ISO candidata,
-   SHA-256, inventário de pacotes e relatório de verificação; upload como artefato de CI.
-6. **Bloqueio de release estável:** catálogo bootável não prova boot efetivo ou instalação.
-   Homologação manual é obrigatória (abaixo).
+   SHA-256, inventário de pacotes e relatórios de verificação; upload como artefato de CI.
+   O hash da configuração é comparado após remontar a nova ISO.
+6. Boot real em QEMU BIOS/UEFI com nenhuma NIC e verificação visual do menu, login Live,
+   senha padrão root/installer e tela inicial do instalador; a pré-release só é publicada quando ambos passam.
+   **Bloqueio de release estável:** homologação manual em disco é obrigatória (abaixo).
 
 ## Execução no GitHub
 
 - Actions → ARGWS Firewall Professional - ISO candidata → Run workflow.
 - PRs internas disparam para alterações relevantes; forks não geram a ISO.
 - Runner padrão ubuntu-24.04. VM convidada 4 GB/2 CPUs. Timeout 70 min, concorrência por ref.
-- Nenhum secret ou permissão de escrita necessária. Artifacts expiram em 14 dias.
+- Nenhum secret adicional. O job de publicação da pré-release interna usa somente `contents: write`
+  e `actions: read`; a construção e os testes usam leitura. Artifacts expiram em 14 dias.
 - Não habilitar deploy automático. Em caso de falha, inspecione primeiro o log — a etapa
   seguinte não irá publicar candidato incompleto. A capacidade de disco/CPU do runner pode
   limitar a primeira execução.
-- Artefato de saída: `ARGWS-Firewall-Professional-0.3.0-dev-26.7-amd64-candidate.iso`,
-  arquivo `.sha256`, `iso-verify.json`, `iso-packages.txt` e `iso-boot-catalog.txt`.
+- Artefato de saída: `ARGWS-Firewall-Professional-0.3.1-dev-26.7-amd64-candidate.iso`,
+  arquivo `.sha256`, `iso-verify.json`, `iso-brand-verify.json`, `iso-packages.txt` e `iso-boot-catalog.txt`.
+- Senha de fábrica: `argws` para `root` e `installer`; hostname: `argws.internal`. A senha pública
+  é estritamente de homologação; altere no instalador antes de habilitar interfaces.
+- As referências internas de pacote, comandos, esquema XML, atualizações e avisos legais são
+  preservadas intencionalmente. A personalização da mídia não é aplicada a instalações existentes.
 
 ## Executar alternativamente dentro de uma VM descartável
 

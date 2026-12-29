@@ -1,8 +1,5 @@
 name: ARGWS Firewall - publicar candidata de homologação
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/publish-candidate.yml'
   workflow_dispatch:
 permissions:
   contents: write

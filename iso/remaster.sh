@@ -13,7 +13,7 @@ echo "Python: $PYTHON"
 OUTPUT=$(realpath "${1:?Diretório de saída existente requerido}")
 [ -d "$OUTPUT" ] || exit 1
 [ "$OUTPUT" != / ] || exit 1
-NAME=ARGWS-Firewall-Professional-0.3.0-dev-26.7-amd64-candidate.iso
+NAME=ARGWS-Firewall-Professional-0.3.1-dev-26.7-amd64-candidate.iso
 [ ! -e "$OUTPUT/$NAME" ] && [ ! -e "$OUTPUT/$NAME.sha256" ] || { echo "Saída já existente" >&2; exit 1; }
 WORK=$(mktemp -d /var/tmp/argws-remaster.XXXXXXXX)
 SRC="$WORK/source"
@@ -70,6 +70,18 @@ if grep -Eiq 'telemetry|zenarmor|sensei|crowdsec|telegraf|collectd|netdata' "$WO
 fi
 "$PYTHON" "$PROJECT/transformer.py" --profile 26.7 --root "$STAGE" --confirm apply
 "$PYTHON" "$PROJECT/transformer.py" --profile 26.7 --root "$STAGE" verify > "$WORK/privacy.json"
+# Factory credentials are public defaults, not production secrets. Hash only inside
+# the isolated staging runtime; never change passwords on an installed appliance.
+chroot "$STAGE" /usr/local/bin/php -r 'echo password_hash("argws", PASSWORD_BCRYPT, ["cost" => 11]), PHP_EOL;' > "$WORK/factory.hash"
+chmod 0600 "$WORK/factory.hash"
+"$PYTHON" "$PROJECT/iso/brand_media.py" apply "$STAGE" --hash-file "$WORK/factory.hash" > "$WORK/brand-stage.json"
+LABEL=ARGWS_INSTALL
+chroot "$STAGE" /usr/local/bin/php -l /usr/local/etc/rc.subr.d/livemode
+for script in "$STAGE"/usr/libexec/bsdinstall/opnsense*; do
+    [ -f "$script" ] && /bin/sh -n "$script"
+done
+[ "$(chroot "$STAGE" /usr/local/sbin/opnsense-version -N)" = 'ARGWS Firewall' ]
+[ "$(chroot "$STAGE" /usr/local/sbin/opnsense-version -n)" = 'opnsense' ]
 "$PYTHON" - "$PROJECT/payload/manifest-26.7.json" <<'PY' > "$WORK/php-files"
 import json,sys
 for e in json.load(open(sys.argv[1]))['files']:
@@ -104,6 +116,8 @@ makefs -t cd9660 -o "bootimage=i386;$STAGE/boot/cdboot" -o no-emul-boot \
 MD_OUT=$(mdconfig -a -t vnode -f "$WORK/candidate.iso" -o readonly)
 mount_cd9660 -o ro,nosuid,noexec "/dev/$MD_OUT" "$CHECK"
 "$PYTHON" "$PROJECT/transformer.py" --profile 26.7 --root "$CHECK" verify > "$WORK/output-verify.json"
+"$PYTHON" "$PROJECT/iso/brand_media.py" verify "$CHECK" --hash-file "$WORK/factory.hash" > "$WORK/brand-output.json"
+cmp "$WORK/brand-stage.json" "$WORK/brand-output.json"
 for file in boot/cdboot boot/loader.efi etc/fstab etc/installed_filesystem.mtree; do
     cmp "$STAGE/$file" "$CHECK/$file"
 done
@@ -115,4 +129,5 @@ install -m 0644 "$WORK/candidate.iso" "$OUTPUT/$NAME"
 (cd "$OUTPUT" && sha256 -r "$NAME" > "$NAME.sha256")
 install -m 0644 "$WORK/output-verify.json" "$OUTPUT/iso-verify.json"
 install -m 0644 "$WORK/packages.txt" "$OUTPUT/iso-packages.txt"
+install -m 0644 "$WORK/brand-output.json" "$OUTPUT/iso-brand-verify.json"
 printf '%s\n' "ISO candidata: $OUTPUT/$NAME" "Instalação em disco limpo, boot BIOS/UEFI e auditoria de tráfego pendentes."

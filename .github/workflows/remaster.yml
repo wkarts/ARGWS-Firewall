@@ -10,6 +10,7 @@ on:
       - 'tests/**'
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: argws-remaster-${{ github.ref }}
   cancel-in-progress: true
@@ -23,6 +24,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Validar perfis
         run: python3 -m unittest discover -s tests -v
       - name: Iniciar FreeBSD 15.1 descartável
@@ -58,3 +60,64 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
+
+  boot:
+    needs: remaster
+    uses: ./.github/workflows/iso-smoke.yml
+    with:
+      source_run: ${{ format('{0}', github.run_id) }}
+    permissions:
+      contents: read
+      actions: read
+  publish:
+    needs: [remaster, boot]
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/remaster-iso-github'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_COMMIT: ${{ github.event.pull_request.head.sha }}
+      SOURCE_RUN: ${{ github.run_id }}
+      RELEASE_TAG: v0.3.1-dev-26.7-candidate
+    steps:
+      - name: Obter ISO da mesma execução aprovada
+        run: |
+          set -euo pipefail
+          gh run download "$SOURCE_RUN" -R "$GITHUB_REPOSITORY" -n ARGWS-Firewall-Professional-26.7-candidate -D candidate
+          cd candidate
+          sha256sum -c *candidate.iso.sha256
+          test "$(find . -maxdepth 1 -name '*0.3.1-dev*iso' | wc -l)" -eq 1
+      - name: Compactar e publicar exclusivamente como pré-release
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Tag existente; nenhuma release será substituída."
+            exit 0
+          fi
+          mkdir release-assets
+          cd candidate
+          iso=$(basename "$(find . -maxdepth 1 -name '*candidate.iso')")
+          gzip -3 -n -c "$iso" > "../release-assets/$iso.gz"
+          gzip -t "../release-assets/$iso.gz"
+          cp "$iso.sha256" iso-brand-verify.json iso-verify.json ../release-assets/
+          cd ../release-assets
+          sha256sum "$iso.gz" > "$iso.gz.sha256"
+          if [ "$(stat -c %s "$iso.gz")" -ge 2147483648 ]; then
+            split -b 1000M -d -a 2 "$iso.gz" "$iso.gz.part"
+            rm "$iso.gz"
+            sha256sum "$iso.gz".part* > "$iso.gz.parts.sha256"
+          fi
+          cat > ../release-notes.md <<'EOF'
+          Candidata ARGWS Firewall 0.3.1-dev baseada na mídia Community 26.7 autenticada.
+
+          - Boot, logo, hostname, mensagem Live, título do instalador, MOTD e volume ARGWS.
+          - Credenciais de fábrica root/argws e installer/argws: trocar a senha antes de conectar a qualquer rede.
+          - Boot BIOS e UEFI e autenticação em QEMU sem interfaces de rede.
+          - Homologação em disco, serviços de rede, interface web e auditoria de tráfego permanecem pendentes.
+          - Avisos de licença e identificadores técnicos foram preservados; não é uma edição comercial de terceiros.
+          - Não utilizar em produção. Verifique SHA-256 antes do teste em VM isolada.
+          EOF
+          gh release create "$RELEASE_TAG" ./* -R "$GITHUB_REPOSITORY" --target "$SOURCE_COMMIT" --prerelease --title "ARGWS Firewall Professional 0.3.1-dev - candidata 26.7" --notes-file ../release-notes.md
