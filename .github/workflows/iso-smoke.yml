@@ -109,9 +109,17 @@ jobs:
                   if process.poll() is not None:
                       raise RuntimeError("QEMU exited before login")
                   qmp("screendump", {"filename": str(output / "screen.ppm")})
-                  ocr = subprocess.run(["tesseract", str(output / "screen.ppm"), "stdout", "--psm", "6"], text=True, capture_output=True, timeout=20).stdout
-                  (output / "screen.txt").write_text(ocr, encoding="utf-8")
                   serial_text = serial.read_text(errors="replace") if serial.exists() else ""
+                  # OCR is ancillary: a busy software-emulated guest must not
+                  # fail solely because a screen-reading subprocess times out.
+                  try:
+                      ocr = subprocess.run(["tesseract", str(output / "screen.ppm"), "stdout", "--psm", "6"],
+                                           text=True, capture_output=True, timeout=60,
+                                           env={**os.environ, "OMP_THREAD_LIMIT": "1"}).stdout
+                  except subprocess.TimeoutExpired:
+                      print("OCR timeout; continuing the boot observation.", flush=True)
+                      ocr = ""
+                  (output / "screen.txt").write_text(ocr, encoding="utf-8")
                   if login.search(ocr) or login.search(serial_text):
                       print("PASS: live DVD alcançou o prompt de login.", flush=True)
                       print(ocr, flush=True)
