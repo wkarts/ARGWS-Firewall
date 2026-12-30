@@ -6,7 +6,7 @@ import tarfile
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 OUT=ROOT/'dist'
-NAME='ARGWS-Firewall-Transformer-0.3.2-dev.tar.gz'
+NAME='ARGWS-Firewall-Transformer-0.3.3-dev.tar.gz'
 FILES=['transformer.py','scripts/argws-update.py','docs/FIRMWARE.md','docs/RECURSOS.md','README.md','scripts/install.sh','docs/OPNsense-LICENSE.txt','docs/AUDITORIA.md',
        'payload/manifest.json','payload/manifest-26.7.json','branding/icon.svg','branding/logo-light.svg','branding/logo-dark.svg','branding/theme.css','branding/preview.html','LICENSE']
 

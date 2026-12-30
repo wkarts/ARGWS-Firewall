@@ -93,7 +93,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       SOURCE_COMMIT: ${{ github.event.pull_request.head.sha }}
       SOURCE_RUN: ${{ github.run_id }}
-      RELEASE_TAG: v0.3.2-dev-26.7-candidate
+      RELEASE_TAG: v0.3.3-dev-26.7-candidate
     steps:
       - name: Obter ISO da mesma execução aprovada
         run: |
@@ -101,7 +101,7 @@ jobs:
           gh run download "$SOURCE_RUN" -R "$GITHUB_REPOSITORY" -n ARGWS-Firewall-Professional-26.7-candidate -D candidate
           cd candidate
           sha256sum -c *candidate.iso.sha256
-          test "$(find . -maxdepth 1 -name '*0.3.2-dev*iso' | wc -l)" -eq 1
+          test "$(find . -maxdepth 1 -name '*0.3.3-dev*iso' | wc -l)" -eq 1
       - name: Compactar e publicar exclusivamente como pré-release
         run: |
           set -euo pipefail
@@ -123,10 +123,11 @@ jobs:
             sha256sum "$iso.gz".part* > "$iso.gz.parts.sha256"
           fi
           cat > ../release-notes.md <<'EOF'
-          Candidata ARGWS Firewall 0.3.2-dev baseada na mídia Community 26.7 autenticada.
+          ARGWS Firewall Professional 0.3.3-dev — candidata 26.7 para homologação.
 
           - Boot, logo, hostname, mensagem Live, título do instalador, MOTD e volume ARGWS.
-          - Feed externo desativado, rodapé e menu de ajuda ARGWS, DHCP/RA de fábrica desativados.
+          - Feed externo e upload de diagnósticos conhecidos desativados; rodapés, menu Sobre, assistente inicial e cabeçalhos HTTP ARGWS. DHCP/RA de fábrica desativados.
+          - Avisos legais locais em seção própria; sem links comerciais nas telas revisadas. O canal nativo de atualização de segurança permanece autenticado.
           - Squid opcional; o estado real da integração consta abaixo. Atualizador ARGWS verifica e baixa artefatos assinados, sem instalação automática.
           - Credenciais de fábrica root/argws e installer/argws: trocar a senha antes de conectar a qualquer rede.
           - Boot BIOS e UEFI e autenticação em QEMU sem interfaces de rede.
@@ -140,4 +141,4 @@ jobs:
             status=unavailable) echo "- Squid não incluído: integração indisponível/incompatível. A raiz foi restaurada da mídia autenticada; consulte o log anexado." >> ../release-notes.md ;;
             *) echo "Estado Squid desconhecido"; exit 1 ;;
           esac
-          gh release create "$RELEASE_TAG" ./* -R "$GITHUB_REPOSITORY" --target "$SOURCE_COMMIT" --prerelease --title "ARGWS Firewall Professional 0.3.2-dev - candidata 26.7" --notes-file ../release-notes.md
+          gh release create "$RELEASE_TAG" ./* -R "$GITHUB_REPOSITORY" --target "$SOURCE_COMMIT" --prerelease --title "ARGWS Firewall Professional 0.3.3-dev - candidata 26.7" --notes-file ../release-notes.md

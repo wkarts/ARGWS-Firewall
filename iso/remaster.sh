@@ -13,7 +13,7 @@ echo "Python: $PYTHON"
 OUTPUT=$(realpath "${1:?Diretório de saída existente requerido}")
 [ -d "$OUTPUT" ] || exit 1
 [ "$OUTPUT" != / ] || exit 1
-NAME=ARGWS-Firewall-Professional-0.3.2-dev-26.7-amd64-candidate.iso
+NAME=ARGWS-Firewall-Professional-0.3.3-dev-26.7-amd64-candidate.iso
 [ ! -e "$OUTPUT/$NAME" ] && [ ! -e "$OUTPUT/$NAME.sha256" ] || { echo "Saída já existente" >&2; exit 1; }
 WORK=$(mktemp -d /var/tmp/argws-remaster.XXXXXXXX)
 SRC="$WORK/source"

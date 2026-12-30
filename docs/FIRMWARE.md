@@ -30,10 +30,10 @@ Transformer construído e publicar a tag com o catálogo e assinatura:
 
 ```sh
 python3 scripts/package_transformer.py
-python3 scripts/sign-update.py dist/ARGWS-Firewall-Transformer-0.3.2-dev.tar.gz \
-  --key /caminho-seguro/argws-private.pem --version 0.3.2 --out signed
-gh release create argws-update-v0.3.2-candidate \
-  dist/ARGWS-Firewall-Transformer-0.3.2-dev.tar.gz signed/argws-update.json signed/argws-update.sig \
+python3 scripts/sign-update.py dist/ARGWS-Firewall-Transformer-0.3.3-dev.tar.gz \
+  --key /caminho-seguro/argws-private.pem --version 0.3.3 --out signed
+gh release create argws-update-v0.3.3-candidate \
+  dist/ARGWS-Firewall-Transformer-0.3.3-dev.tar.gz signed/argws-update.json signed/argws-update.sig \
   --repo wkarts/ARGWS-Firewall --target COMMIT_HOMOLOGADO --prerelease
 ```
 
@@ -43,11 +43,11 @@ cadastrada no repositório. O processo preserva a verificação de assinatura
 original dos pacotes upstream.
 
 Na VM descartável, depois de verificar a origem da chave (exemplo para
-uma instalação anterior a 0.3.2):
+uma instalação anterior a 0.3.3):
 
 ```sh
 python3 /usr/local/share/argws-firewall/argws-update.py check \
-  --tag argws-update-v0.3.2-candidate --installed 0.3.1 --upstream 26.7 \
+  --tag argws-update-v0.3.3-candidate --installed 0.3.2 --upstream 26.7 \
   --key /root/argws-public.pem
 ```
 

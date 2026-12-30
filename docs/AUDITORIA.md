@@ -46,3 +46,34 @@ O mecanismo de transação restaura apenas os arquivos cobertos. A remoção de 
   separadamente; remoção automática de qualquer plugin fora do ET Pro é proibida.
 - Geração da ISO é manual e condicionada a conjuntos oficiais autenticados e FreeBSD 15.1.
   Ver [procedimento](../iso/README.md). Não há imagem produzida ou validação de tráfego real.
+
+
+## Ampliação 0.3.3-dev — identidade e destinos externos
+
+A página `/ui/core/license` misturava a marca do produto com a titularidade
+original e continha links promocionais. O rodapé de login também utilizava
+`product_copyright_url` e `product_copyright_owner`, expondo um link comercial.
+Um link de navegação, por si só, **não é evidência de coleta ou transmissão
+automática**. Foi revisado separadamente do feed e do uploader de diagnósticos.
+
+- Os dois perfis fixados substituem a página Sobre por uma apresentação ARGWS.
+  Os avisos de direitos autorais e a licença dos componentes permanecem
+  acessíveis em uma seção legal local expansível, sem links externos.
+- O rodapé de login não aponta para o site comercial nem para a Wikipédia.
+  O assistente de configuração não exibe solicitação de doação ou suporte
+  externo; preserva o painel e o acesso às atualizações da base.
+- O gerador Lighttpd do painel e o template do portal cativo usam
+  `Server: ARGWS Firewall`. Nenhuma regra de acesso, autenticação ou TLS foi alterada.
+- Os metadados de apresentação da ISO apontam para o repositório ARGWS e para
+  a página legal local. Identificadores técnicos, titularidade real, mirrors
+  de manutenção, assinaturas e versões dos pacotes não são alterados.
+- A remasterização verifica os alvos após remontar a ISO. O inventário estático
+  continua disponível com `transformer.py discover`. Este relatório não é
+  captura de tráfego e pode incluir avisos, documentação e URLs funcionais.
+- Ainda é necessária uma captura de saída em laboratório para classificar
+  todas as comunicações do appliance. Não bloquear indiscriminadamente DNS,
+  NTP, CRLs, atualizações autenticadas ou serviços explicitamente configurados.
+
+Manter o canal nativo autenticado até que os artefatos, a assinatura e o
+repositório integral próprios estejam disponíveis. O atualizador ARGWS do
+Transformer não substitui o catálogo de kernel/base/pacotes.

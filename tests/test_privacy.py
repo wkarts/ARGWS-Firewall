@@ -1,4 +1,5 @@
 import json
+import hashlib
 from pathlib import Path
 import unittest
 import xml.etree.ElementTree as ET
@@ -23,6 +24,43 @@ class TestPrivacy(unittest.TestCase):
                 if e['path'].endswith(('foot.inc','layouts/default.volt')):
                     self.assertIn('/ui/core/license',e['content'])
                     self.assertNotIn('copyright_url',e['content'])
+    def test_about_page_login_and_headers(self):
+        for profile in ['manifest.json','manifest-26.7.json']:
+            entries={e['path']:e for e in json.loads((ROOT/'payload'/profile).read_text())['files']}
+            login=entries['/usr/local/www/authgui.inc']['content']
+            footer=login.split('login-foot text-center">',1)[1].split('</div>',1)[0]
+            self.assertIn('<strong>ARGWS Firewall</strong>',footer)
+            self.assertNotIn('copyright_url',login)
+            self.assertNotIn('copyright_owner',login)
+            self.assertNotIn('en.wikipedia.org',login)
+            old=login.replace('<strong>ARGWS Firewall</strong>\n      </div>',
+                '<strong>ARGWS Firewall</strong> (c) <?= $product->copyright_years() ?>\n'
+                '        <a target="_blank" href="<?= $product->copyright_url() ?>"><?= $product->copyright_owner() ?></a>\n      </div>')
+            old=old.replace("'<strong>', '</strong>', '<br />'));",
+                "'<a href=\"http://en.wikipedia.org/wiki/DNS_rebinding\">', '</a>', '<br />'));")
+            self.assertIn(hashlib.sha256(old.encode()).hexdigest(),
+                entries['/usr/local/www/authgui.inc']['previous'])
+            license_view=entries['/usr/local/opnsense/mvc/app/views/OPNsense/Core/license.volt']['content']
+            overview=license_view.split('<section',1)[1].split('<details>',1)[0]
+            self.assertIn('ARGWS Firewall', overview)
+            self.assertNotRegex(overview, r'(?i)OPNsense|Deciso|pfSense|m0n0wall')
+            self.assertNotRegex(license_view, r'https?://|product_(website|copyright)|is based on|is a fork of')
+            legal=license_view.split('<details>',1)[1].split('</details>',1)[0]
+            for term in ['Copyright &copy; 2014-2026 Deciso B.V.', 'Redistributions of source code',
+                         'Redistributions in binary form', 'THIS SOFTWARE IS PROVIDED']:
+                self.assertIn(term,legal)
+            for path in ['/usr/local/etc/inc/plugins.inc.d/webgui.inc',
+                         '/usr/local/opnsense/service/templates/OPNsense/Captiveportal/lighttpd-zone.conf']:
+                self.assertRegex(entries[path]['content'], r'server\.tag\s*=\s*"ARGWS Firewall"')
+                self.assertNotRegex(entries[path]['content'], r'server\.tag\s*=\s*"OPNsense"')
+            welcome=entries['/usr/local/www/index.php']['content']
+            self.assertNotIn('Please consider donating',welcome)
+            self.assertNotIn('product->website()',welcome)
+            self.assertIn('/ui/core/firmware#checkupdate',welcome)
+            self.assertIn('ARGWS Firewall',welcome)
+            menu=entries['/usr/local/opnsense/mvc/app/models/OPNsense/Core/Menu/Menu.xml']['content']
+            self.assertIn('VisibleName="About ARGWS Firewall"',menu)
+
     def test_factory_dhcp_ra_disabled_without_touching_native_rules(self):
         original=f'<opnsense><system><hostname>OPNsense</hostname><user><name>root</name><uid>0</uid><password>{brand.OLD_HASH}</password></user></system><dnsmasq><enable>1</enable><dhcp><enable_ra>1</enable_ra></dhcp><dhcp_ranges><interface>lan</interface></dhcp_ranges></dnsmasq><OPNsense><Firewall><Filter/></Firewall></OPNsense><unbound><enable>1</enable></unbound></opnsense>'
         new=brand.brand_config(original,'$2y$11$'+'A'*53)

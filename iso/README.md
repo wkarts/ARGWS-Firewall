@@ -22,7 +22,7 @@ pelo workflow GitHub.
    hostname inicial, senha bcrypt de fábrica, mensagem Live, MOTD e títulos do instalador.
    Recriar mtree e imagem de boot EFI com ferramentas nativas; atualizar em conjunto o label
    `ARGWS_INSTALL` e fstab. Não compilar kernel nem modificar o original.
-5. Montar a nova ISO somente leitura, verificar todos os 21 alvos e comparar os arquivos
+5. Montar a nova ISO somente leitura, verificar todos os 28 alvos e comparar os arquivos
    críticos de boot. Conferir catálogo El Torito BIOS/UEFI no host Linux. Gerar ISO candidata,
    SHA-256, inventário de pacotes e relatórios de verificação; upload como artefato de CI.
    O hash da configuração é comparado após remontar a nova ISO.
@@ -43,7 +43,7 @@ pelo workflow GitHub.
 - Não habilitar deploy automático. Em caso de falha, inspecione primeiro o log — a etapa
   seguinte não irá publicar candidato incompleto. A capacidade de disco/CPU do runner pode
   limitar a primeira execução.
-- Artefato de saída: `ARGWS-Firewall-Professional-0.3.2-dev-26.7-amd64-candidate.iso`,
+- Artefato de saída: `ARGWS-Firewall-Professional-0.3.3-dev-26.7-amd64-candidate.iso`,
   arquivo `.sha256`, `iso-verify.json`, `iso-brand-verify.json`, `iso-packages.txt` `iso-squid-packages.txt`, `iso-squid-install.log` e `iso-boot-catalog.txt`.
 - Senha de fábrica: `argws` para `root` e `installer`; hostname: `argws.internal`. A senha pública
   é estritamente de homologação; altere no instalador antes de habilitar interfaces.
@@ -63,7 +63,7 @@ sudo env ARGWS_CONFIRM_ISOLATED=YES /bin/sh iso/remaster.sh "$(pwd)/dist"
 ## Homologação obrigatória
 
 1. Verificar SHA-256 e boot BIOS/UEFI em VM de teste; instalar em disco novo, ejetar DVD,
-   reiniciar, confirmar persistência dos 21 arquivos e executar `verify` do Transformer.
+   reiniciar, confirmar persistência dos 28 arquivos e executar `verify` do Transformer.
 2. Testar console, login, widgets, tema claro/escuro e portal cativo; revisar visual do instalador.
 3. Testar regras PF, NAT, DHCP, VLAN, PPPoE, VPN e backup/restore sem mudar a rede de produção.
 4. Capturar tráfego em segmento isolado durante boot, login, ociosidade, diagnósticos e

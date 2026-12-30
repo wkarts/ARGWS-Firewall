@@ -8,6 +8,14 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 NAME = 'ARGWS Firewall'
+PROJECT_URL = 'https://github.com/wkarts/ARGWS-Firewall'
+LEGAL_URL = '/ui/core/license'
+PRESENTATION_FIELDS = {
+    'product_name': NAME, 'product_nickname': NAME,
+    'product_website': PROJECT_URL, 'CORE_WWW': PROJECT_URL,
+    'product_copyright_url': LEGAL_URL, 'CORE_COPYRIGHT_WWW': LEGAL_URL,
+}
+REQUIRED_PRESENTATION = ('product_name', 'product_website', 'product_copyright_url')
 HOSTNAME = 'argws'
 OLD_LABEL = 'OPNSENSE_INSTALL'
 LABEL = 'ARGWS_INSTALL'
@@ -144,19 +152,32 @@ def brand_core(text):
     data = json.loads(text)
     if data.get('product_name') != 'OPNsense':
         fail('Unexpected upstream core product_name')
-    # Preserve the original one-key-per-line format used by opnsense-version,
-    # and retain package identifiers, versions, repositories and URLs.
-    text, count = re.subn(r'("product_name"\s*:\s*)"OPNsense"', r'\1"ARGWS Firewall"', text)
-    if count != 1:
-        fail('Ambiguous core product_name')
-    if 'product_nickname' in data:
-        text, count = re.subn(r'("product_nickname"\s*:\s*)"(?:[^"\\]|\\.)*"', r'\1"ARGWS Firewall"', text)
+    # Only presentation metadata is changed; package identity, update mirrors,
+    # signing configuration and real copyright holders remain unmodified.
+    for key in REQUIRED_PRESENTATION:
+        if key not in data:
+            fail(f'Missing product presentation field: {key}')
+    for key, value in PRESENTATION_FIELDS.items():
+        if key not in data:
+            continue
+        pattern = r'("' + re.escape(key) + r'"\s*:\s*)"(?:[^"\\]|\\.)*"'
+        text, count = re.subn(pattern, lambda m: m.group(1) + json.dumps(value), text)
         if count != 1:
-            fail('Ambiguous product_nickname')
+            fail(f'Ambiguous core metadata field: {key}')
     updated = json.loads(text)
-    if any(updated[k] != v for k, v in data.items() if k not in ('product_name', 'product_nickname')):
+    if any(updated[k] != v for k, v in data.items() if k not in PRESENTATION_FIELDS):
         fail('Unexpected core metadata change')
+    verify_core(updated)
     return text
+
+
+def verify_core(data):
+    for key in REQUIRED_PRESENTATION:
+        if data.get(key) != PRESENTATION_FIELDS[key]:
+            fail(f'Incorrect product presentation field: {key}')
+    for key, expected in PRESENTATION_FIELDS.items():
+        if key in data and data[key] != expected:
+            fail(f'Incorrect product presentation field: {key}')
 
 
 def installer_paths(root):
@@ -221,8 +242,7 @@ def verify(root, password_hash=None):
             fail('Old loader artwork remains selected')
     if read(root, GRAPHICS) != GRAPHIC_TEXT:
         fail('Loader artwork differs')
-    if json.loads(read(root, CORE)).get('product_name') != NAME:
-        fail('Product metadata differs')
+    verify_core(json.loads(read(root, CORE)))
     if '$namex = "ARGWS Firewall";' not in read(root, LIVE) or read(root, MOTD) != MOTD_TEXT:
         fail('Incorrect greeting')
     if FIRMWARE_LOG_NEW not in read(root, SYSTEM_INC):

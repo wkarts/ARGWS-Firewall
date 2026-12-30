@@ -15,7 +15,7 @@ class TestBrandMedia(unittest.TestCase):
         self.loader = 'loader_brand="opnsense"\nloader_logo="hourglass"\nloader_menu_title=""\n'
         files = {
             brand.LOADER: self.loader + 'kernel="kernel"\n', brand.LOADER_CHUNK: self.loader,
-            brand.CORE: json.dumps({'product_name':'OPNsense','product_id':'opnsense','product_nickname':'The Road Ahead','product_version':'26.7'}, indent=2),
+            brand.CORE: json.dumps({'product_name':'OPNsense','product_id':'opnsense','product_nickname':'The Road Ahead','product_version':'26.7','product_website':'https://opnsense.org/','product_copyright_url':'https://www.deciso.com/','CORE_WWW':'https://opnsense.org/','CORE_COPYRIGHT_WWW':'https://www.deciso.com/','product_copyright_owner':'Deciso B.V.','CORE_PACKAGESITE':'https://pkg.opnsense.org'}, indent=2),
             brand.LIVE: '<?php $namex = product::getInstance()->name();\n',
             brand.MOTD: 'Hello, this is OPNsense 26.7\n',
             brand.SYSTEM_INC: '<?php\n' + brand.FIRMWARE_LOG_OLD + '\n',
@@ -36,7 +36,14 @@ class TestBrandMedia(unittest.TestCase):
             xml=(self.root/path).read_text()
             self.assertEqual(brand.config_hash(xml, 'argws'),NEW_HASH)
             self.assertIn('<OPNsense><Firewall/></OPNsense>',xml)
-        self.assertEqual(json.loads((self.root/brand.CORE).read_text())['product_id'],'opnsense')
+        core=json.loads((self.root/brand.CORE).read_text())
+        self.assertEqual(core['product_id'],'opnsense')
+        self.assertEqual(core['product_website'], brand.PROJECT_URL)
+        self.assertEqual(core['CORE_WWW'], brand.PROJECT_URL)
+        self.assertEqual(core['product_copyright_url'], brand.LEGAL_URL)
+        self.assertEqual(core['CORE_COPYRIGHT_WWW'], brand.LEGAL_URL)
+        self.assertEqual(core['product_copyright_owner'], 'Deciso B.V.')
+        self.assertEqual(core['CORE_PACKAGESITE'], 'https://pkg.opnsense.org')
         self.assertIn('bsdinstall opnsense-ufs',(self.root/brand.INSTALLER/'opnsense').read_text())
         self.assertIn(brand.FIRMWARE_LOG_NEW, (self.root/brand.SYSTEM_INC).read_text())
         self.assertIn('kernel="kernel"',(self.root/brand.LOADER).read_text())
@@ -51,6 +58,11 @@ class TestBrandMedia(unittest.TestCase):
     def test_verify_rejects_regression(self):
         brand.apply(self.root, NEW_HASH)
         (self.root/brand.LOADER_CHUNK).write_text(self.loader)
+        with self.assertRaises(ValueError): brand.verify(self.root, NEW_HASH)
+    def test_verify_rejects_external_product_link(self):
+        brand.apply(self.root, NEW_HASH)
+        p=self.root/brand.CORE
+        p.write_text(p.read_text().replace(brand.PROJECT_URL, 'https://opnsense.org/'))
         with self.assertRaises(ValueError): brand.verify(self.root, NEW_HASH)
     def test_refuse_outside_symlink(self):
         p=self.root/brand.DEFAULT_CONFIG;p.unlink();p.symlink_to('/etc/passwd')
