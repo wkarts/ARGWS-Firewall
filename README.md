@@ -6,10 +6,9 @@ remasterizada a partir de mídia oficial. A base aberta, licenças e avisos lega
 
 ## Estado atual
 
-**ISO 0.3.1-dev — laboratório, NÃO utilizar em produção.** Perfis fixados em **26.7 (ISO oficial)**
-e **26.7.11 (sistema atualizado)**. 21 arquivos por perfil. A ISO 26.7 é uma mídia de instalação
-de lançamento, não a atualização de segurança 26.7.11. Após instalar, atualizar pelo canal
-oficial autenticado em laboratório e aplicar o perfil correspondente; nunca misturar versões.
+**ISO 0.3.2-dev — laboratório, NÃO utilizar em produção.** Perfis fixados em **26.7 (ISO oficial)**
+e **26.7.11 (sistema atualizado)**. 24/25 arquivos por perfil. A ISO 26.7 é uma mídia de instalação
+de lançamento, não a atualização de segurança 26.7.11. Após instalar, homologar atualizações da base em laboratório e aplicar o perfil correspondente; nunca misturar versões. O canal ARGWS assinado para o Transformer está documentado em [Firmware](docs/FIRMWARE.md); ainda não substitui o mirror nativo.
 
 | Produto | Ação |
 | --- | --- |
@@ -28,11 +27,11 @@ Marca ARGWS com símbolo, versões claro/escuro, paleta azul, logotipos, favicon
 e portal cativo padrão. [Prévia visual](branding/preview.html). Rotina de upload de crash report
 removida no código auditado; diagnósticos permanecem locais. Detecção/purga interativa do ET Pro
 Telemetry e verificação de resíduos e extensões conhecidas com potencial de exportação.
-O Transformer não utiliza rede e não altera credenciais existentes. A ISO candidata 0.3.1-dev
+O Transformer não utiliza rede e não altera credenciais existentes. A ISO candidata 0.3.2-dev
 personaliza o bootloader, hostname de fábrica `argws.internal`, aviso Live, MOTD, títulos do
 instalador e label `ARGWS_INSTALL`. A senha de fábrica da ISO é `argws` para `root` e `installer`;
 altere-a antes de conectar a VM a qualquer rede. Não alteramos PF, NAT, VPN, PPPoE, VLAN,
-topologia, atualizações assinadas ou logs locais. A auditoria estática não certifica ausência
+topologia dos appliances instalados, assinaturas da base ou logs locais. Feed de notícias externo bloqueado no backend e removido da lista de widgets; menu e rodapé personalizados, licenças acessíveis. DHCP/RA de fábrica desligados na ISO; Squid opcional, sem proxy ativo por padrão. Veja [Recursos](docs/RECURSOS.md). A auditoria estática não certifica ausência
 de toda telemetria; plugins, instalação em disco, interface web e tráfego real exigem homologação.
 
 ## Instalação do Transformer em laboratório

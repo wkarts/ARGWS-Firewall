@@ -1,12 +1,20 @@
 name: ARGWS Firewall Professional - ISO candidata
 on:
   workflow_dispatch:
+    inputs:
+      include_squid:
+        description: "Incluir Squid (não será iniciado)"
+        type: boolean
+        default: true
   pull_request:
     paths:
       - '.github/workflows/remaster.yml'
       - 'iso/**'
       - 'payload/**'
       - 'transformer.py'
+      - 'scripts/argws-update.py'
+      - 'docs/FIRMWARE.md'
+      - 'docs/RECURSOS.md'
       - 'tests/**'
 permissions:
   contents: read
@@ -41,7 +49,7 @@ jobs:
           set -eu
           sudo pkg install -y python313
           mkdir -p dist
-          sudo env ARGWS_CONFIRM_ISOLATED=YES /bin/sh iso/remaster.sh "$(pwd)/dist"
+          sudo env ARGWS_CONFIRM_ISOLATED=YES ARGWS_INCLUDE_SQUID=${{ github.event_name == 'pull_request' && 'YES' || inputs.include_squid && 'YES' || 'NO' }} /bin/sh iso/remaster.sh "$(pwd)/dist"
           sudo chown -R "$(id -u):$(id -g)" dist
       - name: Verificar catálogo de boot e integridade no runner
         run: |
@@ -81,7 +89,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       SOURCE_COMMIT: ${{ github.event.pull_request.head.sha }}
       SOURCE_RUN: ${{ github.run_id }}
-      RELEASE_TAG: v0.3.1-dev-26.7-candidate
+      RELEASE_TAG: v0.3.2-dev-26.7-candidate
     steps:
       - name: Obter ISO da mesma execução aprovada
         run: |
@@ -89,7 +97,7 @@ jobs:
           gh run download "$SOURCE_RUN" -R "$GITHUB_REPOSITORY" -n ARGWS-Firewall-Professional-26.7-candidate -D candidate
           cd candidate
           sha256sum -c *candidate.iso.sha256
-          test "$(find . -maxdepth 1 -name '*0.3.1-dev*iso' | wc -l)" -eq 1
+          test "$(find . -maxdepth 1 -name '*0.3.2-dev*iso' | wc -l)" -eq 1
       - name: Compactar e publicar exclusivamente como pré-release
         run: |
           set -euo pipefail
@@ -102,7 +110,7 @@ jobs:
           iso=$(basename "$(find . -maxdepth 1 -name '*candidate.iso')")
           gzip -3 -n -c "$iso" > "../release-assets/$iso.gz"
           gzip -t "../release-assets/$iso.gz"
-          cp "$iso.sha256" iso-brand-verify.json iso-verify.json ../release-assets/
+          cp "$iso.sha256" iso-brand-verify.json iso-verify.json iso-packages.txt iso-squid-packages.txt ../release-assets/
           cd ../release-assets
           sha256sum "$iso.gz" > "$iso.gz.sha256"
           if [ "$(stat -c %s "$iso.gz")" -ge 2147483648 ]; then
@@ -111,13 +119,15 @@ jobs:
             sha256sum "$iso.gz".part* > "$iso.gz.parts.sha256"
           fi
           cat > ../release-notes.md <<'EOF'
-          Candidata ARGWS Firewall 0.3.1-dev baseada na mídia Community 26.7 autenticada.
+          Candidata ARGWS Firewall 0.3.2-dev baseada na mídia Community 26.7 autenticada.
 
           - Boot, logo, hostname, mensagem Live, título do instalador, MOTD e volume ARGWS.
+          - Feed externo desativado, rodapé e menu de ajuda ARGWS, DHCP/RA de fábrica desativados.
+          - Squid opcional, desligado; inventário de pacotes anexado. Atualizador ARGWS verifica e baixa artefatos assinados, sem instalação automática.
           - Credenciais de fábrica root/argws e installer/argws: trocar a senha antes de conectar a qualquer rede.
           - Boot BIOS e UEFI e autenticação em QEMU sem interfaces de rede.
           - Homologação em disco, serviços de rede, interface web e auditoria de tráfego permanecem pendentes.
           - Avisos de licença e identificadores técnicos foram preservados; não é uma edição comercial de terceiros.
           - Não utilizar em produção. Verifique SHA-256 antes do teste em VM isolada.
           EOF
-          gh release create "$RELEASE_TAG" ./* -R "$GITHUB_REPOSITORY" --target "$SOURCE_COMMIT" --prerelease --title "ARGWS Firewall Professional 0.3.1-dev - candidata 26.7" --notes-file ../release-notes.md
+          gh release create "$RELEASE_TAG" ./* -R "$GITHUB_REPOSITORY" --target "$SOURCE_COMMIT" --prerelease --title "ARGWS Firewall Professional 0.3.2-dev - candidata 26.7" --notes-file ../release-notes.md

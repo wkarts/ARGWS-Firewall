@@ -14,7 +14,10 @@ projetos abertos licenciados, com testes independentes de segurança e compatibi
 | WAF e DNS autoritativo integrados | Backlog de integração aberta; não entregues |
 | Gestão centralizada / backup central / monitoramento | Backlog de desenvolvimento próprio; não entregues |
 | ARGWS Licencys | Contrato/autenticação/consentimento/endpoint pendentes; nenhuma conexão ativa |
-| Assinatura de releases e política de atualização própria | Backlog; manter atualizações upstream autenticadas |
+| Atualização ARGWS | Cliente e assinatura de catálogo do Transformer candidato implementados; chave real e publicação pendentes, mirror nativo completo não entregue |
+| Proxy Squid | Variante opcional de ISO; compatibilidade de pacotes e desligamento em boot exigem CI |
+| Notícias externas | Feed desativado em ambos os perfis, widget removido e menus atualizados |
+| DHCP/RA de fábrica | Desativados na imagem candidata, não em appliances existentes |
 
 Nunca ativar automaticamente interfaces, regras, plugins, exportadores ou mudanças de topologia.
 Cada módulo adicional precisa ter licença revisada, dependências fixadas, documentação,

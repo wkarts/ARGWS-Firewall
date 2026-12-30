@@ -13,7 +13,7 @@ echo "Python: $PYTHON"
 OUTPUT=$(realpath "${1:?Diretório de saída existente requerido}")
 [ -d "$OUTPUT" ] || exit 1
 [ "$OUTPUT" != / ] || exit 1
-NAME=ARGWS-Firewall-Professional-0.3.1-dev-26.7-amd64-candidate.iso
+NAME=ARGWS-Firewall-Professional-0.3.2-dev-26.7-amd64-candidate.iso
 [ ! -e "$OUTPUT/$NAME" ] && [ ! -e "$OUTPUT/$NAME.sha256" ] || { echo "Saída já existente" >&2; exit 1; }
 WORK=$(mktemp -d /var/tmp/argws-remaster.XXXXXXXX)
 SRC="$WORK/source"
@@ -64,6 +64,11 @@ mount -t devfs devfs "$STAGE/dev"
 DEV_MOUNTED=1
 VERSION=$(chroot "$STAGE" /usr/local/sbin/pkg-static query '%v' opnsense)
 [ "$VERSION" = 26.7 ] || { echo "Core inesperado: $VERSION" >&2; exit 1; }
+case "${ARGWS_INCLUDE_SQUID:-YES}" in
+    YES) /bin/sh "$PROJECT/iso/optional-squid.sh" "$STAGE" "$WORK";;
+    NO) printf '%s\n' 'Squid omitted by explicit build choice' > "$WORK/squid-packages.txt";;
+    *) echo 'ARGWS_INCLUDE_SQUID must be YES or NO' >&2; exit 1;;
+esac
 chroot "$STAGE" /usr/local/sbin/pkg-static query '%n' > "$WORK/packages.txt"
 if grep -Eiq 'telemetry|zenarmor|sensei|crowdsec|telegraf|collectd|netdata' "$WORK/packages.txt"; then
     echo "Pacote potencialmente exportador exige revisão; candidata recusada" >&2; exit 1
@@ -99,6 +104,9 @@ install -m 0644 "$PROJECT/transformer.py" "$DEST/transformer.py"
 install -m 0644 "$PROJECT/payload/manifest-26.7.json" "$DEST/payload/manifest-26.7.json"
 install -m 0644 "$PROJECT/payload/manifest.json" "$DEST/payload/manifest.json"
 install -m 0644 "$PROJECT/docs/OPNsense-LICENSE.txt" "$DEST/OPNsense-LICENSE.txt"
+install -m 0755 "$PROJECT/scripts/argws-update.py" "$DEST/argws-update.py"
+install -m 0644 "$PROJECT/docs/FIRMWARE.md" "$DEST/FIRMWARE.md"
+install -m 0644 "$PROJECT/docs/RECURSOS.md" "$DEST/RECURSOS.md"
 rm -rf "$STAGE/var/db/argws-transformer"
 # Replicate upstream mtree generation, not a stale manifest.
 rm "$STAGE/etc/installed_filesystem.mtree"
@@ -130,5 +138,6 @@ install -m 0644 "$WORK/candidate.iso" "$OUTPUT/$NAME"
 (cd "$OUTPUT" && sha256 -r "$NAME" > "$NAME.sha256")
 install -m 0644 "$WORK/output-verify.json" "$OUTPUT/iso-verify.json"
 install -m 0644 "$WORK/packages.txt" "$OUTPUT/iso-packages.txt"
+install -m 0644 "$WORK/squid-packages.txt" "$OUTPUT/iso-squid-packages.txt"
 install -m 0644 "$WORK/brand-output.json" "$OUTPUT/iso-brand-verify.json"
 printf '%s\n' "ISO candidata: $OUTPUT/$NAME" "Instalação em disco limpo, boot BIOS/UEFI e auditoria de tráfego pendentes."

@@ -101,7 +101,32 @@ def brand_config(text, password_hash):
     text = one(text, '<hostname>OPNsense</hostname>', '<hostname>argws</hostname>', 'factory hostname')
     text = one(text, f'<password>{OLD_HASH}</password>', f'<password>{password_hash}</password>', 'factory password')
     assert config_hash(text, HOSTNAME) == password_hash
+    # Only factory configuration is changed. Do not issue DHCP leases or RAs.
+    def disable_dnsmasq(match):
+        section = match.group(0)
+        section = re.sub(r'<enable>1</enable>', '<enable>0</enable>', section, count=1)
+        return re.sub(r'<enable_ra>1</enable_ra>', '<enable_ra>0</enable_ra>', section)
+    text = re.sub(r'<dnsmasq>.*?</dnsmasq>', disable_dnsmasq, text, flags=re.S)
+    # NTP is operational traffic, not telemetry. Avoid branded NTP pool names.
+    text = text.replace('.opnsense.pool.ntp.org', '.pool.ntp.org')
+    config = ET.fromstring(text)
+    verify_safe_defaults(config)
     return text
+
+
+def verify_safe_defaults(config):
+    dnsmasq = config.find('dnsmasq')
+    if dnsmasq is not None:
+        if dnsmasq.findtext('enable') != '0' or dnsmasq.findtext('dhcp/enable_ra') not in (None, '', '0'):
+            fail('Factory Dnsmasq/DHCP/RA must be disabled')
+    for section in ('dhcpd', 'dhcpdv6'):
+        for interface in config.findall(section + '/*'):
+            if interface.find('enable') is not None and interface.findtext('enable') != '0':
+                fail('Unexpected enabled legacy DHCP server')
+    proxy = config.find('OPNsense/proxy/general/enabled')
+    if proxy is not None and proxy.text != '0':
+        fail('Factory proxy must be disabled')
+
 
 
 def brand_loader(text):
@@ -209,6 +234,7 @@ def verify(root, password_hash=None):
         text = read(root, relative, relative == DEFAULT_CONFIG)
         if text is None:
             continue
+        verify_safe_defaults(ET.fromstring(text))
         value = config_hash(text, HOSTNAME)
         if not BCRYPT.fullmatch(value) or value == OLD_HASH or (password_hash is not None and value != password_hash):
             fail('Factory credential mismatch')
