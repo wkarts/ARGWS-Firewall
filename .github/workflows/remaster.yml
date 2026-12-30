@@ -2,10 +2,14 @@ name: ARGWS Firewall Professional - ISO candidata
 on:
   workflow_dispatch:
     inputs:
-      include_squid:
-        description: "Incluir Squid (não será iniciado)"
-        type: boolean
-        default: true
+      squid_mode:
+        description: "Squid desativado: tentar, exigir ou omitir"
+        type: choice
+        options:
+          - auto
+          - required
+          - omit
+        default: auto
   pull_request:
     paths:
       - '.github/workflows/remaster.yml'
@@ -49,7 +53,7 @@ jobs:
           set -eu
           sudo pkg install -y python313
           mkdir -p dist
-          sudo env ARGWS_CONFIRM_ISOLATED=YES ARGWS_INCLUDE_SQUID=${{ github.event_name == 'pull_request' && 'YES' || inputs.include_squid && 'YES' || 'NO' }} /bin/sh iso/remaster.sh "$(pwd)/dist"
+          sudo env ARGWS_CONFIRM_ISOLATED=YES ARGWS_INCLUDE_SQUID=${{ github.event_name == 'pull_request' && 'AUTO' || inputs.squid_mode == 'required' && 'YES' || inputs.squid_mode == 'omit' && 'NO' || 'AUTO' }} /bin/sh iso/remaster.sh "$(pwd)/dist"
           sudo chown -R "$(id -u):$(id -g)" dist
       - name: Verificar catálogo de boot e integridade no runner
         run: |
@@ -110,7 +114,7 @@ jobs:
           iso=$(basename "$(find . -maxdepth 1 -name '*candidate.iso')")
           gzip -3 -n -c "$iso" > "../release-assets/$iso.gz"
           gzip -t "../release-assets/$iso.gz"
-          cp "$iso.sha256" iso-brand-verify.json iso-verify.json iso-packages.txt iso-squid-packages.txt ../release-assets/
+          cp "$iso.sha256" iso-brand-verify.json iso-verify.json iso-packages.txt iso-squid-packages.txt iso-squid-install.log ../release-assets/
           cd ../release-assets
           sha256sum "$iso.gz" > "$iso.gz.sha256"
           if [ "$(stat -c %s "$iso.gz")" -ge 2147483648 ]; then
@@ -123,11 +127,17 @@ jobs:
 
           - Boot, logo, hostname, mensagem Live, título do instalador, MOTD e volume ARGWS.
           - Feed externo desativado, rodapé e menu de ajuda ARGWS, DHCP/RA de fábrica desativados.
-          - Squid opcional, desligado; inventário de pacotes anexado. Atualizador ARGWS verifica e baixa artefatos assinados, sem instalação automática.
+          - Squid opcional; o estado real da integração consta abaixo. Atualizador ARGWS verifica e baixa artefatos assinados, sem instalação automática.
           - Credenciais de fábrica root/argws e installer/argws: trocar a senha antes de conectar a qualquer rede.
           - Boot BIOS e UEFI e autenticação em QEMU sem interfaces de rede.
           - Homologação em disco, serviços de rede, interface web e auditoria de tráfego permanecem pendentes.
           - Avisos de licença e identificadores técnicos foram preservados; não é uma edição comercial de terceiros.
           - Não utilizar em produção. Verifique SHA-256 antes do teste em VM isolada.
           EOF
+          case "$(head -n 1 iso-squid-packages.txt)" in
+            status=installed) echo "- Squid incluído e desativado por padrão." >> ../release-notes.md ;;
+            status=omitted-by-choice) echo "- Squid omitido por escolha explícita." >> ../release-notes.md ;;
+            status=unavailable) echo "- Squid não incluído: integração indisponível/incompatível. A raiz foi restaurada da mídia autenticada; consulte o log anexado." >> ../release-notes.md ;;
+            *) echo "Estado Squid desconhecido"; exit 1 ;;
+          esac
           gh release create "$RELEASE_TAG" ./* -R "$GITHUB_REPOSITORY" --target "$SOURCE_COMMIT" --prerelease --title "ARGWS Firewall Professional 0.3.2-dev - candidata 26.7" --notes-file ../release-notes.md

@@ -31,8 +31,10 @@ DoH/DoT, VPNs, IPs diretos e ECH podem limitar a visibilidade.
 A remasterização padrão tenta instalar `os-squid` e sua dependência `squid` na
 raiz descartável, exclusivamente pelo repositório assinado da base. O build
 recusa plano que atualize/remova pacotes existentes e verifica inventário antes e
-depois. Se o catálogo não oferece conjunto compatível, a ISO com Squid falha;
-é possível gerar variante sem Squid por escolha explícita no workflow.
+depois. No modo padrão AUTO, se a integração falhar, toda a raiz de staging é
+descartada e extraída novamente da mídia autenticada antes de gerar a ISO sem
+Squid. A falha e o estado real são anexados ao candidato. O modo required exige
+Squid e falha se indisponível; omit não tenta instalar o proxy.
 O proxy não é requisito do PF, DNS, NAT ou inspeção Suricata. Não existe CA de
 interceptação compartilhada na ISO. Crie CA única por instalação apenas quando
 houver autorização e necessidade; instale confiança somente nos clientes

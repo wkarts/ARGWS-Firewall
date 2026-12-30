@@ -26,8 +26,14 @@ cp -L /etc/resolv.conf "$STAGE/etc/resolv.conf"
 # The selected repository is provided by the verified official DVD.
 # Never disable pkg's signature validation or add the FreeBSD stock repo.
 pkg update -r OPNsense
-pkg install -n -U -r OPNsense os-squid > "$WORK/squid-plan.txt"
-cat "$WORK/squid-plan.txt"
+if pkg install -n -U -r OPNsense os-squid > "$WORK/squid-plan.txt" 2>&1; then
+    cat "$WORK/squid-plan.txt"
+else
+    rc=$?
+    cat "$WORK/squid-plan.txt" >&2
+    echo "Squid: package plan failed (exit $rc)" >&2
+    exit "$rc"
+fi
 if grep -Eiq 'packages? to be (upgraded|downgraded|reinstalled|removed|deleted)' "$WORK/squid-plan.txt"; then
     echo "Incompatible package plan; refusing to alter the base" >&2; exit 1
 fi

@@ -34,14 +34,17 @@ pelo workflow GitHub.
 
 - Actions → ARGWS Firewall Professional - ISO candidata → Run workflow.
 - PRs internas disparam para alterações relevantes; forks não geram a ISO.
+- Squid: `auto` tenta integrar o proxy desligado e, se falhar, reconstrói o staging
+  original a partir da mídia autenticada. `required` exige o pacote; `omit` não tenta
+  instalar. A saída registra o diagnóstico e o estado real do proxy.
 - Runner padrão ubuntu-24.04. VM convidada 4 GB/2 CPUs. Timeout 70 min, concorrência por ref.
 - Nenhum secret adicional. O job de publicação da pré-release interna usa somente `contents: write`
   e `actions: read`; a construção e os testes usam leitura. Artifacts expiram em 14 dias.
 - Não habilitar deploy automático. Em caso de falha, inspecione primeiro o log — a etapa
   seguinte não irá publicar candidato incompleto. A capacidade de disco/CPU do runner pode
   limitar a primeira execução.
-- Artefato de saída: `ARGWS-Firewall-Professional-0.3.1-dev-26.7-amd64-candidate.iso`,
-  arquivo `.sha256`, `iso-verify.json`, `iso-brand-verify.json`, `iso-packages.txt` e `iso-boot-catalog.txt`.
+- Artefato de saída: `ARGWS-Firewall-Professional-0.3.2-dev-26.7-amd64-candidate.iso`,
+  arquivo `.sha256`, `iso-verify.json`, `iso-brand-verify.json`, `iso-packages.txt` `iso-squid-packages.txt`, `iso-squid-install.log` e `iso-boot-catalog.txt`.
 - Senha de fábrica: `argws` para `root` e `installer`; hostname: `argws.internal`. A senha pública
   é estritamente de homologação; altere no instalador antes de habilitar interfaces.
 - As referências internas de pacote, comandos, esquema XML, atualizações e avisos legais são

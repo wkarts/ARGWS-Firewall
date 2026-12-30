@@ -46,29 +46,40 @@ openssl base64 -d -in "$WORK/$FILE.sig" -out "$WORK/signature.bin"
 openssl dgst -sha256 -verify "$PROJECT/iso/trust/opnsense-26.7.pub" -signature "$WORK/signature.bin" "$WORK/$FILE"
 # Direct DVD root (not a package/build tree). Preserve Rock Ridge owners/modes,
 # symlinks, flags and original installer boot contracts.
-MD_IN=$(mdconfig -a -t vnode -f "$WORK/$FILE" -o readonly)
-mount_cd9660 -o ro,nosuid,noexec "/dev/$MD_IN" "$SRC"
-[ -f "$SRC/boot/cdboot" ] && [ -f "$SRC/boot/loader.efi" ] && [ -f "$SRC/etc/installed_filesystem.mtree" ] || { echo "Estrutura de DVD não reconhecida" >&2; exit 1; }
-LABEL=$(awk '$1 ~ /^\/dev\/iso9660\// && $2 == "/" {sub(/^\/dev\/iso9660\//,"",$1);print $1}' "$SRC/etc/fstab")
-[ "$LABEL" = OPNSENSE_INSTALL ] || { echo "Rótulo de boot inesperado: $LABEL" >&2; exit 1; }
-# RR_MOVED is an ISO9660 relocation implementation detail, not a filesystem payload.
-# The Rock Ridge logical paths already resolve to those relocated directories.
-tar -C "$SRC" --exclude './.rr_moved' --exclude './RR_MOVED' --acls --fflags --xattrs -cpf - . | tar -C "$STAGE" --acls --fflags --xattrs -xpf -
-# Unmount the original before modifying any paths. Retain the authenticated file for provenance.
-umount "$SRC"
-mdconfig -d -u "${MD_IN#md}"
-MD_IN=""
-[ ! -e "$STAGE/var/db/argws-transformer" ] || { echo "Estado anterior inesperado" >&2; exit 1; }
-# Attach devfs only for queries/lint, never include device nodes in the rebuilt ISO.
-mount -t devfs devfs "$STAGE/dev"
-DEV_MOUNTED=1
-VERSION=$(chroot "$STAGE" /usr/local/sbin/pkg-static query '%v' opnsense)
-[ "$VERSION" = 26.7 ] || { echo "Core inesperado: $VERSION" >&2; exit 1; }
-case "${ARGWS_INCLUDE_SQUID:-YES}" in
-    YES) /bin/sh "$PROJECT/iso/optional-squid.sh" "$STAGE" "$WORK";;
-    NO) printf '%s\n' 'Squid omitted by explicit build choice' > "$WORK/squid-packages.txt";;
-    *) echo 'ARGWS_INCLUDE_SQUID must be YES or NO' >&2; exit 1;;
-esac
+extract_original() {
+    MD_IN=$(mdconfig -a -t vnode -f "$WORK/$FILE" -o readonly)
+    mount_cd9660 -o ro,nosuid,noexec "/dev/$MD_IN" "$SRC"
+    [ -f "$SRC/boot/cdboot" ] && [ -f "$SRC/boot/loader.efi" ] && [ -f "$SRC/etc/installed_filesystem.mtree" ] || { echo "Estrutura de DVD não reconhecida" >&2; exit 1; }
+    LABEL=$(awk '$1 ~ /^\/dev\/iso9660\// && $2 == "/" {sub(/^\/dev\/iso9660\//,"",$1);print $1}' "$SRC/etc/fstab")
+    [ "$LABEL" = OPNSENSE_INSTALL ] || { echo "Rótulo de boot inesperado: $LABEL" >&2; exit 1; }
+    # RR_MOVED is a relocation implementation detail; logical paths already resolve.
+    tar -C "$SRC" --exclude './.rr_moved' --exclude './RR_MOVED' --acls --fflags --xattrs -cpf - . | tar -C "$STAGE" --acls --fflags --xattrs -xpf -
+    umount "$SRC"
+    mdconfig -d -u "${MD_IN#md}"
+    MD_IN=""
+    [ ! -e "$STAGE/var/db/argws-transformer" ] || { echo "Estado anterior inesperado" >&2; exit 1; }
+    mount -t devfs devfs "$STAGE/dev"
+    DEV_MOUNTED=1
+    VERSION=$(chroot "$STAGE" /usr/local/sbin/pkg-static query '%v' opnsense)
+    [ "$VERSION" = 26.7 ] || { echo "Core inesperado: $VERSION" >&2; exit 1; }
+}
+try_squid() {
+    /bin/sh "$PROJECT/iso/optional-squid.sh" "$STAGE" "$WORK"
+}
+restore_pristine_stage() {
+    # Never use the partially modified extraction after a failed package transaction.
+    [ "$STAGE" = "$WORK/stage" ] && [ "$DEV_MOUNTED" = 1 ] || return 1
+    case "$WORK" in /var/tmp/argws-remaster.*) ;; *) return 1;; esac
+    umount "$STAGE/dev" || return 1
+    DEV_MOUNTED=0
+    chflags -R noschg,nouchg "$STAGE" 2>/dev/null || true
+    rm -rf "$STAGE" || return 1
+    mkdir "$STAGE" || return 1
+    extract_original
+}
+extract_original
+. "$PROJECT/iso/squid-mode.sh"
+argws_configure_squid "${ARGWS_INCLUDE_SQUID:-AUTO}"
 chroot "$STAGE" /usr/local/sbin/pkg-static query '%n' > "$WORK/packages.txt"
 if grep -Eiq 'telemetry|zenarmor|sensei|crowdsec|telegraf|collectd|netdata' "$WORK/packages.txt"; then
     echo "Pacote potencialmente exportador exige revisão; candidata recusada" >&2; exit 1
@@ -139,5 +150,6 @@ install -m 0644 "$WORK/candidate.iso" "$OUTPUT/$NAME"
 install -m 0644 "$WORK/output-verify.json" "$OUTPUT/iso-verify.json"
 install -m 0644 "$WORK/packages.txt" "$OUTPUT/iso-packages.txt"
 install -m 0644 "$WORK/squid-packages.txt" "$OUTPUT/iso-squid-packages.txt"
+install -m 0644 "$WORK/squid-install.log" "$OUTPUT/iso-squid-install.log"
 install -m 0644 "$WORK/brand-output.json" "$OUTPUT/iso-brand-verify.json"
 printf '%s\n' "ISO candidata: $OUTPUT/$NAME" "Instalação em disco limpo, boot BIOS/UEFI e auditoria de tráfego pendentes."
