@@ -1,4 +1,44 @@
-<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ARGWS Firewall | Identidade visual</title>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ARGWS Firewall | Prévia do tema</title>
+<link id="palette" rel="stylesheet" href="palette-light.css">
+<link rel="stylesheet" href="theme.css">
 <style>
-*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:#f2f5fa;color:#142d50}main{max-width:1000px;margin:auto;padding:40px 24px}header{display:flex;align-items:center;gap:12px}h1{font-size:24px;margin:32px 0 16px}h2{font-size:15px;margin:0 0 28px}section{display:grid;grid-template-columns:1fr 1fr;gap:18px}.sample{padding:32px;border:1px solid #dae2ef;background:white;border-radius:12px}.dark{background:#142337;color:#fff;border:1px solid #30445c}.sample img{width:250px;max-width:100%;display:block;margin:18px 0 30px}.form{max-width:300px;display:grid;gap:12px}.form label{font-size:13px}.form input{padding:11px;border:1px solid #b8c5d7;border-radius:6px;background:transparent;color:inherit;width:100%}.form button{border:0;background:#1d4ed8;color:#fff;padding:12px;border-radius:6px;font-weight:600}.colors{display:flex;gap:12px;flex-wrap:wrap}.swatch{min-width:100px;padding:30px 12px 10px;border-radius:6px;color:white;font-size:12px}@media(max-width:650px){section{grid-template-columns:1fr}}
-</style><main><header><img src="icon.svg" width="48" height="48" alt=""><strong>ARGWS Firewall</strong></header><h1>Identidade visual</h1><section><article class="sample"><h2>Tema claro</h2><img src="logo-light.svg" alt="ARGWS Firewall"><div class="form"><label>Usuário <input disabled value="admin"></label><label>Senha <input disabled type="password" value="example"></label><button disabled>Entrar</button></div></article><article class="sample dark"><h2>Tema escuro</h2><img src="logo-dark.svg" alt="ARGWS Firewall"><div class="form"><label>Usuário <input disabled value="admin"></label><label>Senha <input disabled type="password" value="example"></label><button disabled>Entrar</button></div></article></section><h1>Paleta</h1><div class="colors"><span class="swatch" style="background:#123b80">#123B80</span><span class="swatch" style="background:#1d4ed8">#1D4ED8</span><span class="swatch" style="background:#142d50">#142D50</span><span class="swatch" style="background:#67e8f9;color:#142d50">#67E8F9</span></div></main></html>
+*{box-sizing:border-box}body{margin:0;font-size:14px}header.preview-header{height:65px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:var(--argws-surface);box-shadow:0 2px 10px var(--argws-shadow);border-bottom:1px solid var(--argws-border)}
+header img{width:165px;display:block}.preview-header div{display:flex;gap:18px;align-items:center}.preview-shell{display:grid;grid-template-columns:220px 1fr;min-height:calc(100vh - 65px)}.page-side-nav{padding:20px 10px}.list-group-item{display:block;padding:12px 14px;margin:3px 0;text-decoration:none;border-radius:5px}.list-group-item span:first-child{display:inline-block;width:22px;opacity:.9}.preview-main{padding:30px;max-width:1350px;width:100%;margin:auto;align-self:start}.preview-main h1{font-size:25px;margin:0 0 4px;font-weight:650}.hint{margin:0 0 24px;color:var(--argws-muted)}.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.metric,.sample-panel{padding:18px;background:var(--argws-surface);border:1px solid var(--argws-border);border-radius:10px}.metric p{margin:0;color:var(--argws-muted)}.metric strong{display:block;font-size:23px;margin-top:10px}.metric .good{color:#148347}.dark .good{color:#6ee7a2}.columns{display:grid;grid-template-columns:1.6fr 1fr;gap:16px;margin-top:16px}.sample-panel{padding:0;overflow:hidden}.sample-panel h2{font-size:15px;padding:15px 18px;margin:0;border-bottom:1px solid var(--argws-border)}.table{border-collapse:collapse;width:100%}.table td,.table th{text-align:left;padding:12px 14px;border-bottom:1px solid var(--argws-border)}.table tr:last-child td{border-bottom:0}.state{padding:3px 8px;background:#dcfce7;color:#166534;border-radius:20px;font-size:12px;font-weight:600}.chart{display:flex;gap:9px;height:148px;align-items:flex-end;padding:18px;position:relative}.chart i{background:#3b82f6;border-radius:4px 4px 0 0;flex:1;opacity:.82;height:var(--h)}.login-sample{margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px}.login-sample .form-control{padding:10px;border:1px solid var(--argws-input-border);max-width:160px;width:100%}.btn{padding:9px 13px;border:1px solid var(--argws-input-border);cursor:pointer;font-weight:600}.preview-actions{display:flex;gap:8px;flex-wrap:wrap}footer{margin-top:24px;color:var(--argws-muted);font-size:12px}
+@media(max-width:850px){.preview-shell{grid-template-columns:64px 1fr}.nav-label{display:none}.list-group-item{padding:12px 8px;text-align:center}.preview-main{padding:20px}.columns{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.login-sample{flex-wrap:wrap}.preview-header .user{display:none}}@media(max-width:540px){.metrics{grid-template-columns:1fr}.preview-header{padding:0 12px}.preview-header img{width:128px}.preview-main{padding:12px}.table td,.table th{padding:7px}.header-user{display:none}}
+</style>
+</head>
+<body>
+<header class="preview-header"><img id="logo" src="logo-light.svg" alt="ARGWS Firewall"><div><span class="user">root@argws.internal</span><button type="button" class="btn btn-default" id="toggle" aria-pressed="false">Tema escuro</button></div></header>
+<div class="preview-shell">
+<nav id="navigation" class="page-side-nav" aria-label="Menu demonstrativo"><div id="mainmenu">
+<a class="list-group-item active" href="#painel" aria-current="page"><span aria-hidden="true">▦</span><span class="nav-label">Painel</span></a>
+<a class="list-group-item" href="#interfaces"><span aria-hidden="true">↔</span><span class="nav-label">Interfaces</span></a>
+<a class="list-group-item" href="#painel"><span aria-hidden="true">▣</span><span class="nav-label">Firewall</span></a>
+<a class="list-group-item" href="#painel"><span aria-hidden="true">⌘</span><span class="nav-label">VPN</span></a>
+<a class="list-group-item" href="#painel"><span aria-hidden="true">≡</span><span class="nav-label">Serviços</span></a>
+<a class="list-group-item" href="#painel"><span aria-hidden="true">⚙</span><span class="nav-label">Sistema</span></a>
+</div></nav>
+<main class="preview-main" id="painel"><h1>Painel de controle</h1><p class="hint">Prévia visual — dados ilustrativos, não conectados ao firewall</p>
+<section class="metrics" aria-label="Resumo"><article class="metric"><p>Conexão WAN</p><strong class="good">Conectada</strong></article><article class="metric"><p>Processador</p><strong>12%</strong></article><article class="metric"><p>Memória</p><strong>1,2 GB</strong></article></section>
+<section class="columns"><article class="sample-panel" id="interfaces"><h2>Interfaces de rede</h2><table class="table"><thead><tr><th>Interface</th><th>Endereço</th><th>Estado</th></tr></thead><tbody><tr><td>WAN</td><td>PPPoE</td><td><span class="state">Ativa</span></td></tr><tr><td>LAN</td><td>192.168.1.1/24</td><td><span class="state">Ativa</span></td></tr></tbody></table></article><article class="sample-panel"><h2>Tráfego recente</h2><div class="chart" aria-hidden="true"><i style="--h:28%"></i><i style="--h:62%"></i><i style="--h:44%"></i><i style="--h:85%"></i><i style="--h:55%"></i><i style="--h:70%"></i><i style="--h:42%"></i><i style="--h:92%"></i></div></article></section>
+<section class="sample-panel login-sample" aria-label="Componentes"><div><strong>Formulários e ações</strong><p class="hint" style="margin:5px 0 0">Campos e botões da interface administrativa</p></div><div class="preview-actions"><input class="form-control" aria-label="Nome da regra" placeholder="Nome da regra"><button class="btn btn-default" type="button" disabled>Cancelar</button><button class="btn btn-primary" type="button" disabled>Salvar</button></div></section>
+<footer>ARGWS Firewall · Prévia da identidade visual</footer></main></div>
+<script>
+const toggle = document.getElementById('toggle');
+function setTheme(dark) {
+  toggle.setAttribute('aria-pressed', String(dark));
+  toggle.textContent = dark ? 'Tema claro' : 'Tema escuro';
+  document.getElementById('palette').href = dark ? 'palette-dark.css' : 'palette-light.css';
+  document.getElementById('logo').src = dark ? 'logo-dark.svg' : 'logo-light.svg';
+  document.body.classList.toggle('dark', dark);
+}
+toggle.addEventListener('click', () => setTheme(toggle.getAttribute('aria-pressed') !== 'true'));
+if (new URLSearchParams(location.search).get('theme') === 'dark') setTheme(true);
+</script>
+</body>
+</html>

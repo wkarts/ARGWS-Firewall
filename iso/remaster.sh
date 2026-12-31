@@ -13,7 +13,7 @@ echo "Python: $PYTHON"
 OUTPUT=$(realpath "${1:?Diretório de saída existente requerido}")
 [ -d "$OUTPUT" ] || exit 1
 [ "$OUTPUT" != / ] || exit 1
-NAME=ARGWS-Firewall-Professional-0.3.3-dev-26.7-amd64-candidate.iso
+NAME=ARGWS-Firewall-Professional-0.3.4-dev-26.7-amd64-candidate.iso
 [ ! -e "$OUTPUT/$NAME" ] && [ ! -e "$OUTPUT/$NAME.sha256" ] || { echo "Saída já existente" >&2; exit 1; }
 WORK=$(mktemp -d /var/tmp/argws-remaster.XXXXXXXX)
 SRC="$WORK/source"
@@ -91,6 +91,19 @@ fi
 chroot "$STAGE" /usr/local/bin/php -r 'echo password_hash("argws", PASSWORD_BCRYPT, ["cost" => 11]), PHP_EOL;' > "$WORK/factory.hash"
 chmod 0600 "$WORK/factory.hash"
 "$PYTHON" "$PROJECT/iso/brand_media.py" apply "$STAGE" --hash-file "$WORK/factory.hash" > "$WORK/brand-stage.json"
+# Install native local themes and validate the actual staged gettext runtime.
+"$PYTHON" "$PROJECT/branding/install_themes.py" install --root "$STAGE" > "$WORK/themes-stage.json"
+chroot "$STAGE" /usr/local/bin/php -r '
+if (setlocale(LC_ALL, "pt_BR.UTF-8") === false) { fwrite(STDERR, "Locale pt_BR unavailable\n"); exit(1); }
+putenv("LANGUAGE=pt_BR.UTF-8");
+bindtextdomain("OPNsense", "/usr/local/share/locale");
+bind_textdomain_codeset("OPNsense", "UTF-8");
+textdomain("OPNsense");
+if (gettext("System") === "System" && gettext("Password:") === "Password:" && gettext("Username:") === "Username:") {
+    fwrite(STDERR, "Catalogo pt_BR sem traducao dos termos de controle\n"); exit(1);
+}
+echo "ARGWS PT_BR gettext OK\n";'
+
 LABEL=ARGWS_INSTALL
 chroot "$STAGE" /usr/local/bin/php -l /usr/local/etc/rc.subr.d/livemode
 chroot "$STAGE" /usr/local/bin/php -l /usr/local/etc/inc/system.inc
@@ -118,6 +131,12 @@ install -m 0644 "$PROJECT/docs/OPNsense-LICENSE.txt" "$DEST/OPNsense-LICENSE.txt
 install -m 0755 "$PROJECT/scripts/argws-update.py" "$DEST/argws-update.py"
 install -m 0644 "$PROJECT/docs/FIRMWARE.md" "$DEST/FIRMWARE.md"
 install -m 0644 "$PROJECT/docs/RECURSOS.md" "$DEST/RECURSOS.md"
+install -d -m 0755 "$DEST/branding"
+for asset in install_themes.py theme.css palette-light.css palette-dark.css logo-light.svg logo-dark.svg icon.svg; do
+    install -m 0644 "$PROJECT/branding/$asset" "$DEST/branding/$asset"
+done
+install -m 0644 "$PROJECT/docs/TEMAS.md" "$DEST/TEMAS.md"
+
 rm -rf "$STAGE/var/db/argws-transformer"
 # Replicate upstream mtree generation, not a stale manifest.
 rm "$STAGE/etc/installed_filesystem.mtree"
@@ -138,6 +157,9 @@ mount_cd9660 -o ro,nosuid,noexec "/dev/$MD_OUT" "$CHECK"
 "$PYTHON" "$PROJECT/transformer.py" --profile 26.7 --root "$CHECK" verify > "$WORK/output-verify.json"
 "$PYTHON" "$PROJECT/iso/brand_media.py" verify "$CHECK" --hash-file "$WORK/factory.hash" > "$WORK/brand-output.json"
 cmp "$WORK/brand-stage.json" "$WORK/brand-output.json"
+"$PYTHON" "$PROJECT/branding/install_themes.py" verify --root "$CHECK" > "$WORK/themes-output.json"
+cmp "$WORK/themes-stage.json" "$WORK/themes-output.json"
+
 for file in boot/cdboot boot/loader.efi etc/fstab etc/installed_filesystem.mtree; do
     cmp "$STAGE/$file" "$CHECK/$file"
 done
@@ -152,4 +174,6 @@ install -m 0644 "$WORK/packages.txt" "$OUTPUT/iso-packages.txt"
 install -m 0644 "$WORK/squid-packages.txt" "$OUTPUT/iso-squid-packages.txt"
 install -m 0644 "$WORK/squid-install.log" "$OUTPUT/iso-squid-install.log"
 install -m 0644 "$WORK/brand-output.json" "$OUTPUT/iso-brand-verify.json"
+install -m 0644 "$WORK/themes-output.json" "$OUTPUT/iso-themes-verify.json"
 printf '%s\n' "ISO candidata: $OUTPUT/$NAME" "Instalação em disco limpo, boot BIOS/UEFI e auditoria de tráfego pendentes."
+

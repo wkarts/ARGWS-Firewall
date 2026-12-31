@@ -6,9 +6,9 @@ import tarfile
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 OUT=ROOT/'dist'
-NAME='ARGWS-Firewall-Transformer-0.3.3-dev.tar.gz'
+NAME='ARGWS-Firewall-Transformer-0.3.4-dev.tar.gz'
 FILES=['transformer.py','scripts/argws-update.py','docs/FIRMWARE.md','docs/RECURSOS.md','README.md','scripts/install.sh','docs/OPNsense-LICENSE.txt','docs/AUDITORIA.md',
-       'payload/manifest.json','payload/manifest-26.7.json','branding/icon.svg','branding/logo-light.svg','branding/logo-dark.svg','branding/theme.css','branding/preview.html','LICENSE']
+       'payload/manifest.json','payload/manifest-26.7.json','branding/icon.svg','branding/logo-light.svg','branding/logo-dark.svg','branding/theme.css','branding/palette-light.css','branding/palette-dark.css','branding/install_themes.py','branding/preview.html','docs/TEMAS.md','LICENSE']
 
 def package():
     OUT.mkdir(exist_ok=True)
@@ -26,3 +26,4 @@ def package():
     print(dest)
 
 if __name__=='__main__': package()
+

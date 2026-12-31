@@ -14,6 +14,8 @@ on:
     paths:
       - '.github/workflows/remaster.yml'
       - 'iso/**'
+      - 'branding/**'
+      - 'docs/TEMAS.md'
       - 'payload/**'
       - 'transformer.py'
       - 'scripts/argws-update.py'
@@ -93,7 +95,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       SOURCE_COMMIT: ${{ github.event.pull_request.head.sha }}
       SOURCE_RUN: ${{ github.run_id }}
-      RELEASE_TAG: v0.3.3-dev-26.7-candidate
+      RELEASE_TAG: v0.3.4-dev-26.7-candidate
     steps:
       - name: Obter ISO da mesma execução aprovada
         run: |
@@ -101,7 +103,7 @@ jobs:
           gh run download "$SOURCE_RUN" -R "$GITHUB_REPOSITORY" -n ARGWS-Firewall-Professional-26.7-candidate -D candidate
           cd candidate
           sha256sum -c *candidate.iso.sha256
-          test "$(find . -maxdepth 1 -name '*0.3.3-dev*iso' | wc -l)" -eq 1
+          test "$(find . -maxdepth 1 -name '*0.3.4-dev*iso' | wc -l)" -eq 1
       - name: Compactar e publicar exclusivamente como pré-release
         run: |
           set -euo pipefail
@@ -114,7 +116,7 @@ jobs:
           iso=$(basename "$(find . -maxdepth 1 -name '*candidate.iso')")
           gzip -3 -n -c "$iso" > "../release-assets/$iso.gz"
           gzip -t "../release-assets/$iso.gz"
-          cp "$iso.sha256" iso-brand-verify.json iso-verify.json iso-packages.txt iso-squid-packages.txt iso-squid-install.log ../release-assets/
+          cp "$iso.sha256" iso-brand-verify.json iso-themes-verify.json iso-verify.json iso-packages.txt iso-squid-packages.txt iso-squid-install.log ../release-assets/
           cd ../release-assets
           sha256sum "$iso.gz" > "$iso.gz.sha256"
           if [ "$(stat -c %s "$iso.gz")" -ge 2147483648 ]; then
@@ -123,8 +125,9 @@ jobs:
             sha256sum "$iso.gz".part* > "$iso.gz.parts.sha256"
           fi
           cat > ../release-notes.md <<'EOF'
-          ARGWS Firewall Professional 0.3.3-dev — candidata 26.7 para homologação.
+          ARGWS Firewall Professional 0.3.4-dev — candidata 26.7 para homologação.
 
+          - Tema nativo ARGWS claro por padrão, ARGWS escuro opcional e idioma português (Brasil). Catálogo gettext e arquivos dos temas verificados na mídia.
           - Boot, logo, hostname, mensagem Live, título do instalador, MOTD e volume ARGWS.
           - Feed externo e upload de diagnósticos conhecidos desativados; rodapés, menu Sobre, assistente inicial e cabeçalhos HTTP ARGWS. DHCP/RA de fábrica desativados.
           - Avisos legais locais em seção própria; sem links comerciais nas telas revisadas. O canal nativo de atualização de segurança permanece autenticado.
@@ -141,4 +144,5 @@ jobs:
             status=unavailable) echo "- Squid não incluído: integração indisponível/incompatível. A raiz foi restaurada da mídia autenticada; consulte o log anexado." >> ../release-notes.md ;;
             *) echo "Estado Squid desconhecido"; exit 1 ;;
           esac
-          gh release create "$RELEASE_TAG" ./* -R "$GITHUB_REPOSITORY" --target "$SOURCE_COMMIT" --prerelease --title "ARGWS Firewall Professional 0.3.3-dev - candidata 26.7" --notes-file ../release-notes.md
+          gh release create "$RELEASE_TAG" ./* -R "$GITHUB_REPOSITORY" --target "$SOURCE_COMMIT" --prerelease --title "ARGWS Firewall Professional 0.3.4-dev - candidata 26.7" --notes-file ../release-notes.md
+

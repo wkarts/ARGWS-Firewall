@@ -43,7 +43,7 @@ pelo workflow GitHub.
 - Não habilitar deploy automático. Em caso de falha, inspecione primeiro o log — a etapa
   seguinte não irá publicar candidato incompleto. A capacidade de disco/CPU do runner pode
   limitar a primeira execução.
-- Artefato de saída: `ARGWS-Firewall-Professional-0.3.3-dev-26.7-amd64-candidate.iso`,
+- Artefato de saída: `ARGWS-Firewall-Professional-0.3.4-dev-26.7-amd64-candidate.iso`,
   arquivo `.sha256`, `iso-verify.json`, `iso-brand-verify.json`, `iso-packages.txt` `iso-squid-packages.txt`, `iso-squid-install.log` e `iso-boot-catalog.txt`.
 - Senha de fábrica: `argws` para `root` e `installer`; hostname: `argws.internal`. A senha pública
   é estritamente de homologação; altere no instalador antes de habilitar interfaces.
@@ -82,3 +82,8 @@ Exigem sets base/kernel/packages autenticados exatamente 26.7.11, VM exclusiva, 
 e árvore toolkit limpa em c1f4bcd493064132bd3efa8e0ebc8143de49d4ea.
 Disponibilidade dos sets da manutenção não foi comprovada. Não misturar versões. O gerador
 recusa hashes ausentes ou divergentes.
+
+
+## Tema e idioma
+
+A mídia instala os temas nativos `argws` e `argws-dark`, verifica os assets compilados e o catálogo gettext pt_BR antes e depois da remontagem. O relatório `iso-themes-verify.json` acompanha a candidata. A configuração de fábrica seleciona `argws` e `pt_BR`. Consulte [TEMAS.md](../docs/TEMAS.md).

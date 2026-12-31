@@ -62,7 +62,7 @@ class TestPrivacy(unittest.TestCase):
             self.assertIn('VisibleName="About ARGWS Firewall"',menu)
 
     def test_factory_dhcp_ra_disabled_without_touching_native_rules(self):
-        original=f'<opnsense><system><hostname>OPNsense</hostname><user><name>root</name><uid>0</uid><password>{brand.OLD_HASH}</password></user></system><dnsmasq><enable>1</enable><dhcp><enable_ra>1</enable_ra></dhcp><dhcp_ranges><interface>lan</interface></dhcp_ranges></dnsmasq><OPNsense><Firewall><Filter/></Firewall></OPNsense><unbound><enable>1</enable></unbound></opnsense>'
+        original=f'<opnsense><theme>opnsense</theme><system><hostname>OPNsense</hostname><user><name>root</name><uid>0</uid><password>{brand.OLD_HASH}</password></user></system><dnsmasq><enable>1</enable><dhcp><enable_ra>1</enable_ra></dhcp><dhcp_ranges><interface>lan</interface></dhcp_ranges></dnsmasq><OPNsense><Firewall><Filter/></Firewall></OPNsense><unbound><enable>1</enable></unbound></opnsense>'
         new=brand.brand_config(original,'$2y$11$'+'A'*53)
         doc=ET.fromstring(new)
         self.assertEqual(doc.findtext('dnsmasq/enable'),'0')
@@ -73,4 +73,5 @@ class TestPrivacy(unittest.TestCase):
     def test_refuse_enabled_proxy_or_legacy_dhcp(self):
         for x in ['<OPNsense><proxy><general><enabled>1</enabled></general></proxy></OPNsense>',
                   '<dhcpd><lan><enable/></lan></dhcpd>']:
-            with self.assertRaises(ValueError):brand.verify_safe_defaults(ET.fromstring('<opnsense>'+x+'</opnsense>'))
+            with self.assertRaises(ValueError):brand.verify_safe_defaults(ET.fromstring('<opnsense><theme>argws</theme><system><language>pt_BR</language></system>'+x+'</opnsense>'))
+

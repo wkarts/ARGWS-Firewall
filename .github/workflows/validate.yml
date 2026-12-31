@@ -17,7 +17,7 @@ jobs:
       - name: Testes e sintaxe
         run: |
           python3 -m unittest discover -s tests -v
-          python3 -m compileall -q transformer.py iso scripts tests
+          python3 -m compileall -q transformer.py iso branding scripts tests
           bash -n iso/remaster.sh
           sh -n iso/build.sh
           sh -n iso/stage.sh
@@ -27,7 +27,34 @@ jobs:
         run: python3 scripts/package_transformer.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ARGWS-Firewall-Transformer-0.3.3-dev
+          name: ARGWS-Firewall-Transformer-0.3.4-dev
           path: dist/ARGWS-Firewall-Transformer-*
+          if-no-files-found: error
+          retention-days: 14
+
+  visual-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Renderizar temas sem contato com appliances
+        run: |
+          set -eu
+          mkdir -p preview
+          CHROME=$(command -v google-chrome || command -v chromium)
+          PAGE="file://$(pwd)/branding/preview.html"
+          "$CHROME" --headless --disable-gpu --disable-dev-shm-usage --no-sandbox --hide-scrollbars --window-size=1440,900 --screenshot="$(pwd)/preview/argws-claro.png" "$PAGE"
+          "$CHROME" --headless --disable-gpu --disable-dev-shm-usage --no-sandbox --hide-scrollbars --window-size=1440,900 --screenshot="$(pwd)/preview/argws-escuro.png" "$PAGE?theme=dark"
+          "$CHROME" --headless --disable-gpu --disable-dev-shm-usage --no-sandbox --hide-scrollbars --window-size=390,844 --screenshot="$(pwd)/preview/argws-mobile.png" "$PAGE"
+          test -s preview/argws-claro.png
+          test -s preview/argws-escuro.png
+          test -s preview/argws-mobile.png
+          ! cmp -s preview/argws-claro.png preview/argws-escuro.png
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ARGWS-Firewall-temas-0.3.4-dev
+          path: preview/*.png
           if-no-files-found: error
           retention-days: 14

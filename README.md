@@ -5,7 +5,7 @@ Este projeto fornece dois artefatos independentes para homologação: o Transfor
 
 ## Estado atual
 
-**ISO 0.3.3-dev — laboratório, NÃO utilizar em produção.** Perfis fixados em **26.7 (ISO oficial)**
+**ISO 0.3.4-dev — laboratório, NÃO utilizar em produção.** Perfis fixados em **26.7 (ISO oficial)**
 e **26.7.11 (sistema atualizado)**. 28/29 arquivos por perfil. A ISO 26.7 é uma mídia de instalação
 de lançamento, não a atualização de segurança 26.7.11. Após instalar, homologar atualizações da base em laboratório e aplicar o perfil correspondente; nunca misturar versões. O canal ARGWS assinado para o Transformer está documentado em [Firmware](docs/FIRMWARE.md); ainda não substitui o mirror nativo.
 
@@ -22,11 +22,10 @@ resultante. O workflow não publica release estável automaticamente.
 
 ## Identidade e privacidade
 
-Marca ARGWS com símbolo, versões claro/escuro, paleta azul, logotipos, favicons, títulos, console
-e portal cativo padrão. [Prévia visual](branding/preview.html). Rotina de upload de crash report
+Tema nativo ARGWS claro (padrão) e ARGWS escuro opcional, com paleta azul, componentes, navegação, painel e tela de login próprios. Português (Brasil) é o idioma de fábrica da interface web; traduções incompletas podem aparecer em inglês. [Temas e idioma](docs/TEMAS.md). Marca ARGWS no console e portal cativo padrão. [Prévia visual](branding/preview.html). Rotina de upload de crash report
 removida no código auditado; diagnósticos permanecem locais. Detecção/purga interativa do ET Pro
 Telemetry e verificação de resíduos e extensões conhecidas com potencial de exportação.
-O Transformer não utiliza rede e não altera credenciais existentes. A ISO candidata 0.3.3-dev
+O Transformer não utiliza rede e não altera credenciais existentes. O perfil de arquivos do core continua na revisão 0.3.3-dev; o pacote 0.3.4-dev inclui instalador de temas separado que não altera configurações de appliances. A ISO candidata 0.3.4-dev
 personaliza o bootloader, hostname de fábrica `argws.internal`, aviso Live, MOTD, títulos do
 instalador e label `ARGWS_INSTALL`. A senha de fábrica da ISO é `argws` para `root` e `installer`;
 altere-a antes de conectar a VM a qualquer rede. Não alteramos PF, NAT, VPN, PPPoE, VLAN,
@@ -74,3 +73,4 @@ de equivalência com a edição Business. A integração Licencys depende do con
 
 Veja [licença upstream](docs/OPNsense-LICENSE.txt). A licença de cada componente distribuído
 permanece aplicável. Não há afiliação com o projeto de origem.
+

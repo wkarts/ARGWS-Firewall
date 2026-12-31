@@ -17,6 +17,8 @@ PRESENTATION_FIELDS = {
 }
 REQUIRED_PRESENTATION = ('product_name', 'product_website', 'product_copyright_url')
 HOSTNAME = 'argws'
+DEFAULT_THEME = 'argws'
+DEFAULT_LANGUAGE = 'pt_BR'
 OLD_LABEL = 'OPNSENSE_INSTALL'
 LABEL = 'ARGWS_INSTALL'
 DEFAULT_CONFIG = 'usr/local/etc/config.xml'
@@ -57,7 +59,7 @@ return {
 '''
 MOTD_TEXT = '''------------------------------------------------
   ARGWS Firewall Professional 26.7
-  Change the factory password before connecting to a network.
+  Altere a senha de fabrica antes de conectar a rede.
 ------------------------------------------------
 '''
 
@@ -109,6 +111,19 @@ def brand_config(text, password_hash):
     text = one(text, '<hostname>OPNsense</hostname>', '<hostname>argws</hostname>', 'factory hostname')
     text = one(text, f'<password>{OLD_HASH}</password>', f'<password>{password_hash}</password>', 'factory password')
     assert config_hash(text, HOSTNAME) == password_hash
+    # This function only receives verified factory configuration. Existing
+    # appliance preferences and network data are not changed by the Transformer.
+    text = one(text, '<theme>opnsense</theme>', f'<theme>{DEFAULT_THEME}</theme>', 'factory theme')
+    system = ET.fromstring(text).find('system')
+    if system.find('language') is None:
+        text = one(text, '<hostname>argws</hostname>',
+                   f'<hostname>argws</hostname>\n    <language>{DEFAULT_LANGUAGE}</language>', 'factory language')
+    else:
+        language = system.findtext('language') or ''
+        if language not in ('', 'en_US'):
+            fail('Unexpected factory language')
+        before = f'<language>{language}</language>' if language else '<language/>'
+        text = one(text, before, f'<language>{DEFAULT_LANGUAGE}</language>', 'factory language')
     # Only factory configuration is changed. Do not issue DHCP leases or RAs.
     def disable_dnsmasq(match):
         section = match.group(0)
@@ -123,6 +138,8 @@ def brand_config(text, password_hash):
 
 
 def verify_safe_defaults(config):
+    if config.findtext('theme') != DEFAULT_THEME or config.findtext('system/language') != DEFAULT_LANGUAGE:
+        fail('Factory ARGWS theme and pt_BR language required')
     dnsmasq = config.find('dnsmasq')
     if dnsmasq is not None:
         if dnsmasq.findtext('enable') != '0' or dnsmasq.findtext('dhcp/enable_ra') not in (None, '', '0'):
@@ -290,3 +307,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+

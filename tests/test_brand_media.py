@@ -36,6 +36,8 @@ class TestBrandMedia(unittest.TestCase):
             xml=(self.root/path).read_text()
             self.assertEqual(brand.config_hash(xml, 'argws'),NEW_HASH)
             self.assertIn('<OPNsense><Firewall/></OPNsense>',xml)
+            self.assertIn('<theme>argws</theme>',xml)
+            self.assertIn('<language>pt_BR</language>',xml)
         core=json.loads((self.root/brand.CORE).read_text())
         self.assertEqual(core['product_id'],'opnsense')
         self.assertEqual(core['product_website'], brand.PROJECT_URL)
@@ -67,3 +69,4 @@ class TestBrandMedia(unittest.TestCase):
     def test_refuse_outside_symlink(self):
         p=self.root/brand.DEFAULT_CONFIG;p.unlink();p.symlink_to('/etc/passwd')
         with self.assertRaises(ValueError): brand.apply(self.root, NEW_HASH)
+
