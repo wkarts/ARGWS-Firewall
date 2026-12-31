@@ -1,0 +1,228 @@
+name: ARGWS Firewall - teste de inicialização isolado
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: ID da execução do remaster que contém a ISO candidata
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      source_run:
+        required: true
+        type: string
+      firmware:
+        required: false
+        default: both
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: ${{ fromJSON(inputs.firmware == 'uefi' && '["uefi"]' || '["bios","uefi"]') }}
+    env:
+      SOURCE_RUN: ${{ inputs.source_run }}
+      FIRMWARE: ${{ matrix.firmware }}
+    steps:
+      - name: Obter exatamente a ISO candidata publicada
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          gh run download "$SOURCE_RUN" -R "$GITHUB_REPOSITORY" -n ARGWS-Firewall-Professional-26.7-candidate -D candidate
+          cd candidate
+          sha256sum -c *candidate.iso.sha256
+          test "$(find . -maxdepth 1 -name '*candidate.iso' | wc -l)" -eq 1
+      - name: Instalar ferramentas somente no runner descartável
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf tesseract-ocr python3-pil
+      - name: Inicializar o DVD em máquina virtual sem rede externa
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          python3 - <<'PY'
+          import json, os, pathlib, re, socket, subprocess, time
+          from PIL import Image, ImageOps
+          root = pathlib.Path.cwd()
+          iso = next((root / "candidate").glob("*candidate.iso"))
+          output = root / "evidence"
+          firmware = os.environ["FIRMWARE"]
+          sock = "/tmp/argws-boot-qmp.sock"
+          serial = output / "serial.log"
+          # No NIC at all, and a new throwaway disk for the installer menu.
+          disk = root / "scratch.raw"
+          with disk.open("wb") as handle:
+              handle.truncate(32 * 1024**3)
+          accel = ["-accel", "kvm", "-cpu", "host"] if os.access("/dev/kvm", os.R_OK | os.W_OK) else ["-accel", "tcg,thread=multi", "-cpu", "max"]
+          args = ["qemu-system-x86_64", "-machine", "q35", *accel,
+                  "-m", "4096", "-smp", "2", "-display", "none",
+                  "-vga", "std", "-serial", "file:" + str(serial),
+                  "-qmp", "unix:" + sock + ",server=on,wait=off",
+                  "-monitor", "none", "-no-reboot", "-boot", "order=d,strict=on",
+                  "-cdrom", str(iso),
+                  "-nic", "none", "-drive", "file=" + str(disk) + ",if=virtio,format=raw"]
+          if firmware == "uefi":
+              import shutil
+              code = pathlib.Path("/usr/share/OVMF/OVMF_CODE_4M.fd")
+              vars_template = pathlib.Path("/usr/share/OVMF/OVMF_VARS_4M.fd")
+              vars_file = output / "uefi-vars.fd"
+              shutil.copyfile(vars_template, vars_file)
+              args += ["-drive", "if=pflash,format=raw,readonly=on,file=" + str(code),
+                       "-drive", "if=pflash,format=raw,file=" + str(vars_file)]
+          print("Firmware:", firmware, "Acceleration:", accel, flush=True)
+          print("SOURCE_RUN:", os.environ["SOURCE_RUN"], flush=True)
+          qlog = (output / "qemu.log").open("wb")
+          process = subprocess.Popen(args, stdout=qlog, stderr=qlog)
+          connection = None
+          def qmp(command, arguments=None):
+              msg = {"execute": command}
+              if arguments:
+                  msg["arguments"] = arguments
+              connection.sendall((json.dumps(msg) + "\n").encode())
+              while True:
+                  line = reader.readline()
+                  if not line:
+                      raise RuntimeError("QMP disconnected")
+                  reply = json.loads(line)
+                  if "error" in reply:
+                      raise RuntimeError(str(reply["error"]))
+                  if "return" in reply:
+                      return reply["return"]
+          try:
+              for _ in range(100):
+                  if process.poll() is not None:
+                      raise RuntimeError("QEMU exited before starting")
+                  if pathlib.Path(sock).exists():
+                      break
+                  time.sleep(0.2)
+              connection = socket.socket(socket.AF_UNIX)
+              connection.settimeout(15)
+              connection.connect(sock)
+              reader = connection.makefile("rb")
+              json.loads(reader.readline())
+              qmp("qmp_capabilities")
+              deadline = time.monotonic() + 720
+              login = re.compile(r"(?im)(?:^|\s)(?:[\w.-]+\s+)?login\s*:")
+              from shutil import copyfile
+              menu_seen = False
+              login_seen = False
+              authenticated = False
+              user = "root" if firmware == "bios" else "installer"
+              entered = False
+              default_keymap_selected = False
+              def type_keys(value):
+                  for key in value:
+                      qmp("send-key", {"keys": [{"type": "qcode", "data": key}], "hold-time": 80})
+                      time.sleep(0.12)
+                  qmp("send-key", {"keys": [{"type": "qcode", "data": "ret"}], "hold-time": 80})
+              def read_screen():
+                  screen = output / "screen.ppm"
+                  if firmware == "uefi":
+                      # UEFI console glyphs are small: scale and invert before OCR.
+                      img = ImageOps.invert(Image.open(screen).convert("L"))
+                      img.resize((img.width * 2, img.height * 2), Image.Resampling.NEAREST).save(output / "ocr.png")
+                      screen = output / "ocr.png"
+                  try:
+                      return subprocess.run(["tesseract", str(screen), "stdout", "--psm", "6"],
+                                            text=True, capture_output=True, timeout=15,
+                                            env={**os.environ, "OMP_THREAD_LIMIT": "1"}).stdout
+                  except subprocess.TimeoutExpired:
+                      return ""
+              observations = 0
+              while time.monotonic() < deadline:
+                  if process.poll() is not None:
+                      raise RuntimeError("QEMU exited before authentication")
+                  qmp("screendump", {"filename": str(output / "screen.ppm")})
+                  ocr = read_screen()
+                  low = ocr.lower()
+                  observations += 1
+                  if not menu_seen and observations <= 35:
+                      # Preserve short-lived screens without relying solely on OCR.
+                      frames = output / "startup-frames"
+                      frames.mkdir(exist_ok=True)
+                      Image.open(output / "screen.ppm").save(frames / f"{observations:03d}.png")
+                  if observations % 10 == 0:
+                      print("Screen:", ocr[-500:].strip(), flush=True)
+                  (output / "screen.txt").write_text(ocr, encoding="utf-8")
+                  if not menu_seen and "argws" in low and ("boot multi" in low or "boot options" in low):
+                      menu_seen = True
+                      copyfile(output / "screen.ppm", output / "boot-menu.ppm")
+                      (output / "boot-menu.txt").write_text(ocr)
+                      print("PASS: menu do boot ARGWS capturado", flush=True)
+                  if not login_seen and login.search(ocr):
+                      if "opnsense.internal" in low or "welcome! opnsense" in low:
+                          raise RuntimeError("Login Live exibe identidade antiga")
+                      if "argws firewall" not in low or "live mode" not in low:
+                          # Wait for a stable frame rather than treating an OCR miss as a boot failure.
+                          time.sleep(2)
+                          continue
+                      login_seen = True
+                      copyfile(output / "screen.ppm", output / "live-login.ppm")
+                      (output / "live-login.txt").write_text(ocr)
+                      print("PASS: hostname e mensagem Live ARGWS", flush=True)
+                      type_keys(user)
+                      time.sleep(2)
+                      continue
+                  if login_seen and not entered and re.search(r"password\s*:", low):
+                      type_keys("argws")
+                      entered = True
+                      time.sleep(3)
+                      continue
+                  if entered and ("login incorrect" in low or "login failed" in low):
+                      raise RuntimeError("Senha padrão rejeitada")
+                  if entered and user == "root" and ("enter an option" in low or ("shell" in low and "logout" in low)):
+                      authenticated = True
+                  if entered and user == "installer":
+                      if ("keymap" in low or "key map" in low) and not default_keymap_selected:
+                          qmp("send-key", {"keys": [{"type": "qcode", "data": "ret"}], "hold-time": 100})
+                          default_keymap_selected = True
+                          time.sleep(3)
+                          continue
+                      # The exact task screen observed on UEFI contains these stable
+                      # words; OCR often misreads ZFS/UFS glyphs and parentheses.
+                      installer_title = "argws firewall installer" in low
+                      task_screen = ("choose one of the following tasks" in low
+                                     and "force reboot" in low
+                                     and ("password reset" in low or "import config" in low))
+                      if installer_title and task_screen:
+                          authenticated = True
+                  if authenticated:
+                      if not menu_seen:
+                          raise RuntimeError("Menu ARGWS não capturado; confirmar bootloader")
+                      copyfile(output / "screen.ppm", output / "authenticated.ppm")
+                      (output / "authenticated.txt").write_text(ocr)
+                      (output / "result.txt").write_text(f"PASS: boot ARGWS, login Live, autenticação {user}\n")
+                      print(f"PASS: autenticação {user} e tela ARGWS", flush=True)
+                      print(ocr, flush=True)
+                      break
+                  time.sleep(0.8 if not menu_seen else 2)
+              else:
+                  raise RuntimeError("Timeout de boot/autenticação; consultar evidências")
+          finally:
+              if connection:
+                  connection.close()
+              process.terminate()
+              try:
+                  process.wait(timeout=10)
+              except subprocess.TimeoutExpired:
+                  process.kill()
+                  process.wait()
+              qlog.close()
+              disk.unlink(missing_ok=True)
+          PY
+      - name: Publicar evidências de boot
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: boot-${{ matrix.firmware }}-run-${{ env.SOURCE_RUN }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14

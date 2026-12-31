@@ -1,0 +1,81 @@
+name: ARGWS Firewall - publicar candidata de homologação
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: argws-candidate-0-3-0-26-7
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/remaster-iso-github')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_RUN: '52498796299'
+      SOURCE_COMMIT: beea03b4686d3d52ff5ce61d12c805ff8054a20e
+      BOOT_RUN: '52506611110'
+      BOOT_COMMIT: 67ccfa539f87eaee680e038e2315056a27332795
+      RELEASE_TAG: v0.3.0-dev-26.7-candidate
+    steps:
+      - name: Aguardar a aprovação do boot isolado da mesma imagem
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 60); do
+            read -r status conclusion head_sha < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BOOT_RUN" --jq '[.status,(.conclusion // "pending"),.head_sha] | @tsv')
+            test "$head_sha" = "$BOOT_COMMIT"
+            echo "Boot run: $status / $conclusion"
+            if [ "$status" = completed ]; then
+              test "$conclusion" = success
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
+      - name: Obter e verificar a ISO original
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq .head_sha)" = "$SOURCE_COMMIT"
+          gh run download "$SOURCE_RUN" -R "$GITHUB_REPOSITORY" -n ARGWS-Firewall-Professional-26.7-candidate -D candidate
+          cd candidate
+          sha256sum -c *candidate.iso.sha256
+          test "$(find . -maxdepth 1 -name '*candidate.iso' | wc -l)" -eq 1
+      - name: Compactar sem alterar o conteúdo da ISO
+        run: |
+          set -euo pipefail
+          mkdir release-assets
+          cd candidate
+          iso=$(basename "$(find . -maxdepth 1 -name '*candidate.iso')")
+          gzip -3 -n -c "$iso" > "../release-assets/$iso.gz"
+          gzip -t "../release-assets/$iso.gz"
+          cp "$iso.sha256" "../release-assets/$iso.sha256"
+          cd ../release-assets
+          sha256sum "$iso.gz" > "$iso.gz.sha256"
+          # GitHub limits individual release assets to less than 2 GiB.
+          # If compression is insufficient, distribute two or more fixed parts.
+          if [ "$(stat -c %s "$iso.gz")" -ge 2147483648 ]; then
+            split -b 1000M -d -a 2 "$iso.gz" "$iso.gz.part"
+            rm "$iso.gz"
+            sha256sum "$iso.gz".part* > "$iso.gz.parts.sha256"
+          fi
+          ls -lh
+      - name: Publicar exclusivamente como pré-release experimental
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Já existe uma release com esta tag; não será sobrescrita."
+            exit 0
+          fi
+          cat > release-notes.md <<'EOF'
+          ISO candidata de homologação do ARGWS Firewall 0.3.0-dev, baseada no OPNsense Community 26.7.
+
+          - Artefato do remaster original 52498796299.
+          - Teste automatizado de boot BIOS e UEFI em VMs QEMU sem rede externa.
+          - A instalação em disco, a interface web autenticada, os serviços, os avisos de templates/OpenSSH e a ausência de telemetria em execução exigem homologação adicional.
+          - Não instalar em produção ou ligar à rede corporativa. O modo Live pode iniciar serviços de rede, incluindo DHCP/DNS, e usar endereços padrão.
+          - Descompacte o arquivo .iso.gz e valide a soma SHA-256 da ISO obtida. Se houver partes, concatene em ordem antes de descompactar e valide os hashes.
+          - Não é uma release estável nem uma licença comercial de terceiros. Os avisos de licença dos componentes originais foram preservados.
+          EOF
+          gh release create "$RELEASE_TAG" release-assets/* -R "$GITHUB_REPOSITORY" --target "$SOURCE_COMMIT" --prerelease --title "ARGWS Firewall Professional 0.3.0-dev - candidata 26.7" --notes-file release-notes.md

@@ -1,0 +1,23 @@
+/* ARGWS escuro (opcional). */
+:root {
+  --argws-text: #e6edf7;
+  --argws-muted: #aabbd0;
+  --argws-canvas: #101b2b;
+  --argws-surface: #192a40;
+  --argws-subtle: #21344d;
+  --argws-border: #354960;
+  --argws-input: #132238;
+  --argws-input-border: #526c8c;
+  --argws-link: #9cc5ff;
+  --argws-link-hover: #c5dcff;
+  --argws-accent: #6da7ff;
+  --argws-focus: #6da7ff33;
+  --argws-shadow: #00000033;
+  --argws-nav: #111d30;
+  --argws-nav-text: #d2e2f6;
+  --argws-nav-border: #253b55;
+  --argws-nav-hover: #243a56;
+  --argws-nav-active: #244d82;
+  --argws-nav-active-text: #ffffff;
+  --argws-login-glow: #25456d;
+}
